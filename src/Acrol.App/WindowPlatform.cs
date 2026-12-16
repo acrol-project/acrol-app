@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Acrol.Core;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
@@ -22,7 +23,23 @@ public sealed class WindowPlatform(Window window) : IPlatform
     public async Task<string?> PickFile(string title, string name) =>
         Paths(await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, FileTypeFilter = [new FilePickerFileType(name) { Patterns = [name] }] })).FirstOrDefault();
 
+    public async Task<IReadOnlyList<string>> PickFiles(string title, string kind, IReadOnlyList<string> extensions, bool several) => Paths(await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+    {
+        Title = title,
+        AllowMultiple = several,
+        FileTypeFilter = [new FilePickerFileType(kind) { Patterns = extensions.Select(e => "*" + e).ToList() }]
+    }));
+
     private static List<string> Paths(IEnumerable<IStorageItem> items) => items.Select(i => i.TryGetLocalPath()).OfType<string>().ToList();
+
+    public void Play(string? file)
+    {
+        const uint async = 0x1, noDefault = 0x2, fileName = 0x20000;
+        if (OperatingSystem.IsWindows()) PlaySound(file, 0, file == null ? 0 : async | noDefault | fileName);
+    }
+
+    [DllImport("winmm.dll", EntryPoint = "PlaySoundW", CharSet = CharSet.Unicode)]
+    private static extern bool PlaySound(string? sound, nint module, uint flags);
 
     public void OpenUrl(string url)
     {

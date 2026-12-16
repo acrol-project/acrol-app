@@ -1,0 +1,221 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Acrol.App.ViewModels"
+             x:Class="Acrol.App.Views.MakerView" x:DataType="vm:MakerViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="notice news" Margin="0,0,0,16" IsVisible="{Binding !CanWork}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding FfmpegProblem}" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Download page" Command="{Binding DownloadFfmpegCommand}" />
+          <Button Content="Choose ffmpeg.exe" Command="{Binding ChooseFfmpegCommand}" />
+          <Button Content="Check again" Command="{Binding LookCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Panel IsEnabled="{Binding CanWork}">
+      <ScrollViewer IsVisible="{Binding IsListShown}">
+        <StackPanel>
+          <TextBlock Classes="title" Text="Station maker" Margin="0,0,0,4" />
+          <TextBlock Classes="quiet" TextWrapping="Wrap" Margin="0,0,0,16" Text="Turn your songs into a station. The volume is evened out and silence at both ends is cut for you. Your own files are copied, never changed." />
+          <Border Classes="row">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="strong" Text="New station" />
+              <DockPanel>
+                <Button Name="CreateButton" DockPanel.Dock="Right" Classes="accent" Content="Create" Command="{Binding CreateCommand}" IsDefault="True" Margin="8,0,0,0" />
+                <TextBox Name="NewNameBox" Text="{Binding NewName}" PlaceholderText="Name of the station" MaxLength="40" />
+              </DockPanel>
+              <TextBlock Classes="quiet" TextWrapping="Wrap" Text="{Binding ProjectsFolder, StringFormat='It gets its own folder in {0}'}" />
+            </StackPanel>
+          </Border>
+          <Border Classes="row">
+            <StackPanel Spacing="8">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Open another folder" Command="{Binding OpenFolderCommand}" />
+                <TextBlock Classes="strong" Text="Stations you are making" VerticalAlignment="Center" />
+              </DockPanel>
+              <TextBlock Classes="quiet" Text="None yet." IsVisible="{Binding !HasProjects}" />
+              <ItemsControl ItemsSource="{Binding Projects}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ProjectRow">
+                    <DockPanel Margin="0,6">
+                      <Button DockPanel.Dock="Right" Content="Open" Command="{Binding OpenCommand}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                      <StackPanel>
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="quiet" Text="{Binding Folder}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <ContentControl Content="{Binding Station}" IsVisible="{Binding !IsListShown}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="vm:StationEditor">
+            <DockPanel>
+              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                  <Button Content="Open folder" Command="{Binding ShowFolderCommand}" />
+                  <Button Name="CloseStationButton" Content="Back to the list" Command="{Binding CloseCommand}" />
+                </StackPanel>
+                <StackPanel>
+                  <TextBlock Classes="title" Text="{Binding Heading}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="quiet" Text="{Binding SaveText}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </DockPanel>
+
+              <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                <Button Name="BuildButton" DockPanel.Dock="Right" Classes="accent" Content="Build" Command="{Binding BuildCommand}" IsEnabled="{Binding IsReady}" VerticalAlignment="Bottom" Margin="12,0,0,0" />
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Classes="quiet" Text="{Binding Summary}" TextWrapping="Wrap" />
+                  <ItemsControl ItemsSource="{Binding Problems}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="13" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DockPanel>
+
+              <ScrollViewer>
+                <StackPanel Margin="0,0,12,0">
+                  <Border Classes="row">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
+                      <StackPanel Width="212" Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                          <StackPanel Spacing="4">
+                            <Border Width="112" Height="112" CornerRadius="6" Background="{DynamicResource Selected}" ClipToBounds="True">
+                              <Image Source="{Binding Logo}" Stretch="Uniform" />
+                            </Border>
+                            <TextBlock Classes="quiet" Text="Logo" HorizontalAlignment="Center" />
+                          </StackPanel>
+                          <StackPanel Spacing="4" VerticalAlignment="Bottom">
+                            <Border Width="72" Height="72" CornerRadius="36" Background="Black" BorderBrush="{DynamicResource Line}" BorderThickness="1" ClipToBounds="True">
+                              <Image Source="{Binding Icon}" Stretch="Uniform" />
+                            </Border>
+                            <TextBlock Classes="quiet" Text="Wheel icon" HorizontalAlignment="Center" />
+                          </StackPanel>
+                        </StackPanel>
+                        <Button Name="LogoButton" Content="Choose a picture" Command="{Binding ChooseLogoCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                        <Button Name="AdjustButton" Content="Adjust" IsVisible="{Binding HasLogo}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
+                          <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft">
+                              <StackPanel Width="280" Spacing="4">
+                                <StackPanel IsVisible="{Binding CanZoom}">
+                                  <TextBlock Classes="quiet" Text="Size of the picture" />
+                                  <Slider Name="ZoomSlider" Minimum="0.4" Maximum="2.5" SmallChange="0.05" LargeChange="0.2" Value="{Binding Zoom}" />
+                                </StackPanel>
+                                <TextBlock Classes="quiet" Text="Wheel icon: more white, or less" />
+                                <Slider Name="IconSlider" Minimum="0.02" Maximum="0.98" SmallChange="0.02" LargeChange="0.1" Value="{Binding IconLevel}" />
+                                <CheckBox Content="Swap black and white" IsChecked="{Binding IconInverted}" />
+                                <Button Content="Another picture for the icon" Command="{Binding ChooseIconCommand}" />
+                              </StackPanel>
+                            </Flyout>
+                          </Button.Flyout>
+                        </Button>
+                      </StackPanel>
+
+                      <StackPanel Grid.Column="1" Spacing="10">
+                        <StackPanel Spacing="4">
+                          <TextBlock Classes="quiet" Text="Name" />
+                          <TextBox Name="NameBox" Text="{Binding Name}" MaxLength="40" />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                          <StackPanel Spacing="4">
+                            <TextBlock Classes="quiet" Text="Frequency" />
+                            <TextBox Text="{Binding Frequency}" PlaceholderText="98.4 FM" MaxLength="16" />
+                          </StackPanel>
+                          <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Classes="quiet" Text="Genre" />
+                            <TextBox Text="{Binding Genre}" MaxLength="40" />
+                          </StackPanel>
+                        </Grid>
+                        <StackPanel Spacing="4">
+                          <TextBlock Classes="quiet" Text="Tagline" />
+                          <TextBox Text="{Binding Tagline}" MaxLength="120" />
+                        </StackPanel>
+                        <Expander Header="More details" HorizontalAlignment="Stretch">
+                          <StackPanel Spacing="10">
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                              <StackPanel Spacing="4">
+                                <TextBlock Classes="quiet" Text="Language" />
+                                <TextBox Text="{Binding Language}" PlaceholderText="en" MaxLength="16" />
+                              </StackPanel>
+                              <StackPanel Grid.Column="1" Spacing="4">
+                                <TextBlock Classes="quiet" Text="Version" />
+                                <TextBox Text="{Binding Version}" PlaceholderText="1.0.0" MaxLength="32" />
+                              </StackPanel>
+                            </Grid>
+                            <StackPanel Spacing="4">
+                              <TextBlock Classes="quiet" Text="Authors and credits, one per line" />
+                              <TextBox Text="{Binding Authors}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" />
+                            </StackPanel>
+                            <CheckBox Content="The game's own adverts may play too" IsChecked="{Binding GameAds}" />
+                            <CheckBox Content="The game's own news may play too" IsChecked="{Binding GameNews}" />
+                          </StackPanel>
+                        </Expander>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+
+                  <Border Classes="row" Margin="0,12,0,0">
+                    <StackPanel Spacing="8">
+                      <DockPanel>
+                        <Button Name="AddSoundsButton" DockPanel.Dock="Right" Content="{Binding Shown.AddText}" Command="{Binding AddSoundsCommand}" />
+                        <ItemsControl ItemsSource="{Binding Lists}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SoundList">
+                              <Button Classes="nav" Classes.here="{Binding IsShown}" Content="{Binding Header}"
+                                      Command="{Binding $parent[ItemsControl].((vm:StationEditor)DataContext).ShowListCommand}" CommandParameter="{Binding}" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </DockPanel>
+                      <TextBlock Classes="quiet" Text="{Binding Shown.Help}" TextWrapping="Wrap" />
+                      <ItemsControl ItemsSource="{Binding Shown.Rows}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:SoundRow">
+                            <StackPanel Margin="0,4" Spacing="4">
+                              <Grid ColumnDefinitions="72,*,44,116,Auto" ColumnSpacing="8">
+                                <Button Content="{Binding PlayText}" Command="{Binding PlayCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalAlignment="Center" />
+                                <Grid Grid.Column="1" ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding IsSong}">
+                                  <TextBox Text="{Binding Title}" PlaceholderText="Title" MaxLength="120" ToolTip.Tip="{Binding File}" />
+                                  <TextBox Grid.Column="1" Text="{Binding Artist}" PlaceholderText="Artist" MaxLength="120" />
+                                </Grid>
+                                <Grid Grid.Column="1" ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding !IsSong}">
+                                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding File}" />
+                                  <TextBox Grid.Column="1" Text="{Binding HostName}" PlaceholderText="Name of the host" MaxLength="60" IsVisible="{Binding IsClip}" />
+                                </Grid>
+                                <TextBlock Grid.Column="2" Classes="quiet" Text="{Binding LengthText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                <NumericUpDown Grid.Column="3" Value="{Binding Volume}" Minimum="-24" Maximum="24" Increment="1" FormatString="+0.# dB;-0.# dB;0 dB" ToolTip.Tip="Louder or quieter than the rest of the station" />
+                                <Button Grid.Column="4" Content="Remove" Command="{Binding RemoveCommand}" VerticalAlignment="Center" />
+                              </Grid>
+                              <Border Classes="notice bad" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Text="{Binding Problem}" TextWrapping="Wrap" /></Border>
+                              <Border Classes="notice warn" IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Text="{Binding Hint}" TextWrapping="Wrap" /></Border>
+                            </StackPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Panel>
+                        <Rectangle Stroke="{DynamicResource Quiet}" StrokeThickness="1" StrokeDashArray="4,4" RadiusX="6" RadiusY="6" />
+                        <TextBlock Classes="quiet" Text="Drop sound files here, or a picture for the logo" HorizontalAlignment="Center" Margin="12" />
+                      </Panel>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </ScrollViewer>
+            </DockPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+    </Panel>
+  </DockPanel>
+</UserControl>

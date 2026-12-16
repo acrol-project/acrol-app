@@ -1,6 +1,6 @@
 # ACROL app
 
-The window for [ACROL](https://github.com/acrol-project), Arkan's Custom Radio Open Loader: add custom radio stations to your game without typing commands.
+The window for [ACROL](https://github.com/acrol-project), Arkan's Custom Radio Open Loader: add custom radio stations to your game, and make your own, without typing commands.
 
 > **Story Mode only.** Never start GTA Online with mods installed. The app never starts the game for you.
 
@@ -12,14 +12,29 @@ The window for [ACROL](https://github.com/acrol-project), Arkan's Custom Radio O
 - Adds a station when you drop its `.radiopack` file on the window.
 - Updates the game, or takes ACROL out of it, after showing every change and asking.
 - Checks what the game needs, and where to get it.
+- Makes stations from your own songs, in the station maker.
 
 It never changes the game's original files, and it never connects to the internet by itself.
 
-A station editor is planned next. For now, stations are made as described in [Make a station](https://github.com/acrol-project/acrol-core/blob/main/docs/make-a-station.md).
+## The station maker
+
+1. Give the station a name. It gets a folder of its own in `Documents\ACROL\projects`.
+2. Drop your songs on the window. Titles and artists come from the files, and you can change them.
+3. Drop a picture. It becomes the logo and the round wheel icon, which you can adjust.
+4. Add host clips, jingles and adverts if you like.
+5. Press **Build**, and put the result in your stations.
+
+Your own files are copied, never changed. Songs can be MP3, FLAC, WAV, Ogg, Opus, M4A, AAC, WMA or AIFF. Every change is saved as you make it.
+
+The folder is an ordinary [station folder](https://github.com/acrol-project/acrol-core/blob/main/docs/make-a-station.md), so you can also edit its `station.json` by hand. The app keeps the fields it does not show. Removing a song from the station leaves its file in the folder.
+
+The station maker needs [ffmpeg](https://ffmpeg.org/) 5.1 or newer, which is not included. Playing stations does not.
+
+Only share stations made from sound you have the right to share.
 
 ## How it works
 
-The app knows no game. It runs the tool for your game, such as `acrol-gta5`, and shows what that says. The two talk as described in the [backend protocol](https://github.com/acrol-project/acrol-core/blob/main/docs/backend-protocol.md), so a tool for another game works without changes here.
+The app knows no game. It runs the tool for your game, such as `acrol-gta5`, and shows what that says. The two talk as described in the [backend protocol](https://github.com/acrol-project/acrol-core/blob/main/docs/backend-protocol.md), so a tool for another game works without changes here. Stations are read and built with the libraries of acrol-core, the same ones that the `acrol` command uses.
 
 ## Build
 
@@ -31,7 +46,7 @@ dotnet publish src\Acrol.App -c Release -o artifacts\ACROL
 dotnet publish ..\acrol-gta5-enhanced\src\Acrol.Gta5.Cli -c Release -o artifacts\ACROL
 ```
 
-Then start `artifacts\ACROL\acrol-app.exe`. To see pictures of every screen, set `ACROL_SCREENSHOTS` to a folder before running the tests.
+Then start `artifacts\ACROL\acrol-app.exe`. To see pictures of every screen, set `ACROL_SCREENSHOTS` to a folder before running the tests. The tests of the station maker need ffmpeg, and are skipped without it.
 
 Avalonia's build tools normally send statistics about each build to its makers. This repository turns that off.
 

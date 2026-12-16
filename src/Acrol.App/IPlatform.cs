@@ -6,6 +6,11 @@ public interface IPlatform
     Task<IReadOnlyList<string>> PickPacks();
     Task<string?> PickFolder(string title);
     Task<string?> PickFile(string title, string name);
+    Task<IReadOnlyList<string>> PickFiles(string title, string kind, IReadOnlyList<string> extensions, bool several = true);
+
+    /// <summary>Plays a WAV file in place of the one that is playing. Null only stops.</summary>
+    void Play(string? file);
+
     void OpenUrl(string url);
 
     /// <summary>Opens a folder, or the folder of a file with the file selected.</summary>

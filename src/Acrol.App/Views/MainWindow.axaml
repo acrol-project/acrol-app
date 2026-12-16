@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:Acrol.App.ViewModels" xmlns:b="using:Acrol.App.Backends"
+        xmlns:vm="using:Acrol.App.ViewModels" xmlns:b="using:Acrol.App.Backends" xmlns:v="using:Acrol.App.Views"
         x:Class="Acrol.App.Views.MainWindow" x:DataType="vm:MainViewModel"
-        Title="ACROL" Icon="/Assets/acrol.ico" Width="860" Height="620" MinWidth="640" MinHeight="460"
+        Title="ACROL" Icon="/Assets/acrol.ico" Width="980" Height="700" MinWidth="820" MinHeight="460"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource Page}" DragDrop.AllowDrop="True">
   <Panel>
     <Grid ColumnDefinitions="180,*" IsEnabled="{Binding !Dialog.IsOpen}">
@@ -13,6 +13,7 @@
           <StackPanel Spacing="4">
             <TextBlock Classes="title" Text="ACROL" Margin="12,4,0,12" />
             <Button Name="StationsTab" Classes="nav" Classes.here="{Binding OnStations}" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Stations}" Content="Stations" />
+            <Button Name="MakerTab" Classes="nav" Classes.here="{Binding OnMaker}" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Maker}" Content="Station maker" />
             <Button Name="SetupTab" Classes="nav" Classes.here="{Binding OnSetup}" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Setup}" HorizontalContentAlignment="Stretch">
               <DockPanel>
                 <Ellipse DockPanel.Dock="Right" Width="8" Height="8" Fill="#EF9F27" IsVisible="{Binding SetupIncomplete}" ToolTip.Tip="Something is left to do" />
@@ -80,7 +81,7 @@
                 <StackPanel IsVisible="{Binding HasNoStations}" Spacing="4" Margin="0,24">
                   <TextBlock Classes="strong" Text="Add your first station" HorizontalAlignment="Center" />
                   <TextBlock Classes="quiet" Text="A station is one .radiopack file, made by you or by someone else." HorizontalAlignment="Center" />
-                  <Button Content="How to make a station" Command="{Binding OpenPageCommand}" CommandParameter="acrol-core/blob/main/docs/make-a-station.md" HorizontalAlignment="Center" Margin="0,8,0,0" />
+                  <Button Content="Make a station" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Maker}" HorizontalAlignment="Center" Margin="0,8,0,0" />
                 </StackPanel>
                 <Panel Margin="0,8,0,0">
                   <Rectangle Stroke="{DynamicResource Quiet}" StrokeThickness="1" StrokeDashArray="4,4" RadiusX="6" RadiusY="6" />
@@ -89,6 +90,10 @@
               </StackPanel>
             </ScrollViewer>
           </DockPanel>
+
+          <Panel IsVisible="{Binding OnMaker}">
+            <v:MakerView DataContext="{Binding Maker}" />
+          </Panel>
 
           <DockPanel IsVisible="{Binding OnSetup}">
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
@@ -189,6 +194,7 @@
             <StackPanel Spacing="12" MinWidth="380">
               <TextBlock Text="{Binding Dialog.Text}" TextWrapping="Wrap" />
               <ProgressBar IsVisible="{Binding Dialog.IsWaiting}" Value="{Binding Dialog.Progress}" Maximum="100" />
+              <Button Name="StopButton" Content="Cancel" Command="{Binding Dialog.StopWaitingCommand}" IsVisible="{Binding Dialog.CanStop}" HorizontalAlignment="Right" />
               <ItemsControl ItemsSource="{Binding Dialog.Changes}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="b:PlannedChange">

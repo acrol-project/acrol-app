@@ -45,9 +45,9 @@ public sealed class WindowTests : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static async Task Until(Func<bool> condition)
+    private static async Task Until(Func<bool> condition, int seconds = 15)
     {
-        for (int i = 0; i < 500 && !condition(); i++) await Task.Delay(10);
+        for (int i = 0; i < seconds * 100 && !condition(); i++) await Task.Delay(10);
         Assert.True(condition());
     }
 
@@ -63,7 +63,7 @@ public sealed class WindowTests : IDisposable
             backend.InGame["one"] = "Night Drive FM";
             backend.InGame["three"] = "Desert Talk";
             var window = new MainWindow();
-            var model = new MainViewModel([backend], AppSettings.Load(Path.Combine(_root, "app.json")), new FakePlatform());
+            var model = new MainViewModel([backend], AppSettings.Load(Path.Combine(_root, "app.json")), new FakePlatform(), Path.Combine(_root, "projects"));
             window.DataContext = model;
             window.Show();
             window.Activate();
@@ -108,6 +108,110 @@ public sealed class WindowTests : IDisposable
             Picture(window, "failure");
             window.Close();
             Assert.False(window.IsVisible);
+            return true;
+        }, CancellationToken.None);
+    }
+
+    [FfmpegFact]
+    public async Task A_station_is_made_with_the_mouse()
+    {
+        using HeadlessUnitTestSession session = HeadlessUnitTestSession.StartNew(typeof(HeadlessApp));
+        await session.Dispatch(async () =>
+        {
+            string music = Path.Combine(_root, "music");
+            var platform = new FakePlatform();
+            var backend = new FakeBackend(Stations);
+            var window = new MainWindow();
+            var model = new MainViewModel([backend], AppSettings.Load(Path.Combine(_root, "app.json")), platform, Path.Combine(_root, "projects"));
+            window.DataContext = model;
+            window.Show();
+            window.Activate();
+            await Until(() => model.Report != null && model.IsIdle && model.Maker.CanWork);
+            Click(window, "MakerTab");
+            Picture(window, "maker-list");
+
+            window.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "NewNameBox").Focus();
+            window.KeyTextInput("Night Drive FM");
+            Click(window, "CreateButton");
+            await Until(() => model.Maker.Station?.Problems.Count == 2);
+            StationEditor station = model.Maker.Station!;
+            Picture(window, "maker-new");
+
+            platform.Files.AddRange([Samples.Sound(music, "one.mp3", "Midnight Road", "The Examples"), Samples.Sound(music, "two.flac", "No Artist Yet", "")]);
+            Click(window, "AddSoundsButton");
+            await Until(() => station.Lists[0].Rows.Count == 2 && !model.Dialog.IsOpen && station.Problems.Count == 2);
+            platform.Files.Clear();
+            platform.Files.Add(Samples.Picture(music, "cover.png", 800, 600, SkiaSharp.SKColors.MidnightBlue, SkiaSharp.SKColors.Gold));
+            Click(window, "LogoButton");
+            await Until(() => station.Icon != null && station.Problems.Count == 1);
+            Picture(window, "maker-station");
+            Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
+            Picture(window, "maker-station-dark");
+            Application.Current.RequestedThemeVariant = ThemeVariant.Light;
+
+            Click(window, "AdjustButton");
+            Picture(window, "maker-adjust");
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+
+            // Typing goes through the box, spaces included.
+            TextBox artist = window.GetVisualDescendants().OfType<TextBox>().Last(b => b.PlaceholderText == "Artist");
+            artist.Focus();
+            window.KeyTextInput("Some ");
+            window.KeyTextInput("Band");
+            await Until(() => station.IsReady);
+            Assert.Equal(("Some Band", "Some Band"), (artist.Text, station.Lists[0].Rows[1].Artist));
+
+            Click(window, "BuildButton");
+            await Until(() => model.Dialog.IsOpen && !model.Dialog.IsWaiting);
+            Picture(window, "maker-done");
+            Click(window, "YesButton");
+            await Until(() => model.OnStations && model.Stations.Count == 1);
+            Picture(window, "maker-added");
+
+            // Closing the window saves what was typed a moment ago.
+            station.Genre = "Synth";
+            window.Close();
+            Assert.Contains("Synth", File.ReadAllText(Path.Combine(station.Folder, "station.json")));
+            return true;
+        }, CancellationToken.None);
+    }
+
+    /// <summary>Opens a copy of a real station, when ACROL_STATION names its folder.</summary>
+    [FfmpegFact]
+    public async Task A_real_station_can_be_looked_at()
+    {
+        if (Environment.GetEnvironmentVariable("ACROL_STATION") is not { Length: > 0 } real) return;
+        string folder = Path.Combine(_root, Path.GetFileName(real));
+        foreach (string file in Directory.GetFiles(real, "*", SearchOption.AllDirectories))
+        {
+            string copy = Path.Combine(folder, Path.GetRelativePath(real, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
+        }
+        using HeadlessUnitTestSession session = HeadlessUnitTestSession.StartNew(typeof(HeadlessApp));
+        await session.Dispatch(async () =>
+        {
+            var window = new MainWindow();
+            var model = new MainViewModel([new FakeBackend(Stations)], AppSettings.Load(Path.Combine(_root, "app.json")), new FakePlatform(), Path.Combine(_root, "projects"));
+            window.DataContext = model;
+            window.Show();
+            window.Activate();
+            await Until(() => model.Report != null && model.IsIdle && model.Maker.CanWork);
+            await model.Drop([folder]);
+            StationEditor station = model.Maker.Station!;
+            await Until(() => station.Lists.SelectMany(l => l.Rows).All(r => r.LengthText != ""));
+            Assert.True(station.IsReady, string.Join("\n", station.Problems));
+            Picture(window, "real-songs");
+            station.ShowListCommand.Execute(station.Lists[1]);
+            Picture(window, "real-clips");
+            station.IconLevel = 0.55;
+            Click(window, "BuildButton");
+            await Until(() => model.Dialog.IsOpen && !model.Dialog.IsWaiting, seconds: 120);
+            Picture(window, "real-done");
+            Click(window, "YesButton");
+            await Until(() => model.Stations.Count == 1);
+            Picture(window, "real-added");
+            window.Close();
             return true;
         }, CancellationToken.None);
     }

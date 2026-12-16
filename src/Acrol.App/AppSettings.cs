@@ -17,6 +17,12 @@ public sealed class AppSettings
     /// <summary>Checks the player has ticked, as "backend/code".</summary>
     public HashSet<string> Ticked { get; set; } = [];
 
+    /// <summary>The ffmpeg that was chosen by hand, for the station maker.</summary>
+    public string? Ffmpeg { get; set; }
+
+    /// <summary>Folders of stations being made, the last one first.</summary>
+    public List<string> Projects { get; set; } = [];
+
     public static string DefaultFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ACROL", "app.json");
 
     /// <summary>Reads the file. A missing or damaged one gives the defaults: nothing in it is worth an error.</summary>
@@ -28,6 +34,7 @@ public sealed class AppSettings
         settings ??= new AppSettings();
         settings.Options ??= [];
         settings.Ticked ??= [];
+        settings.Projects ??= [];
         settings._file = file;
         return settings;
     }

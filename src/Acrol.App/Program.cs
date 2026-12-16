@@ -26,7 +26,8 @@ public sealed class App : Application
             // While developing, the game tools can be somewhere else.
             string tools = desktop.Args is ["--tools", var folder] ? folder : AppContext.BaseDirectory;
             var window = new MainWindow();
-            window.DataContext = new MainViewModel(Backend.FindAll(tools), AppSettings.Load(AppSettings.DefaultFile), new WindowPlatform(window));
+            window.DataContext = new MainViewModel(Backend.FindAll(tools), AppSettings.Load(AppSettings.DefaultFile), new WindowPlatform(window),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "ACROL", "projects"));
             desktop.MainWindow = window;
         }
         base.OnFrameworkInitializationCompleted();

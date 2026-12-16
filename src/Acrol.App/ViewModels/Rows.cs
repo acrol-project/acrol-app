@@ -19,9 +19,7 @@ public sealed class StationRow
             "removed" => "Will be removed",
             _ => "Needs an update"
         };
-        if (pack?.Logo is { } logo)
-            try { Logo = new Bitmap(new MemoryStream(logo)); }
-            catch (Exception) { }       // a picture that cannot be shown is no reason to fail
+        if (pack?.Logo is { } logo) Logo = StationEditor.Show(logo);
         RemoveCommand = new AsyncRelayCommand(() => remove(this));
     }
 

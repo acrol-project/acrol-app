@@ -14,15 +14,22 @@ public sealed partial class MainWindow : Window
         AddHandler(DragDrop.DropEvent, async (_, e) =>
         {
             List<string> files = (e.DataTransfer.TryGetFiles() ?? []).Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
-            if (files.Count > 0 && Model is { } model) await model.Add(files);
+            if (files.Count > 0 && Model is { } model) await model.Drop(files);
         });
         // The player may have changed something in between: installed OpenRPF, or put a file in the folder.
         Activated += async (_, _) =>
         {
-            if (Model is { Dialog.IsOpen: false } model) await model.Refresh();
+            if (Model is not { Dialog.IsOpen: false } model) return;
+            await model.Refresh();
+            await model.Maker.Look();
         };
         Closing += (_, e) => e.Cancel = Model?.IsChangingGame == true;
-        Closed += (_, _) => Model?.Dialog.Close();
+        Closed += (_, _) =>
+        {
+            Model?.Dialog.Stop?.Invoke();
+            Model?.Dialog.Close();
+            Model?.Maker.CloseStation();
+        };
     }
 
     private MainViewModel? Model => DataContext as MainViewModel;

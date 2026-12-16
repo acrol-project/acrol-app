@@ -1,25 +1,39 @@
 using System.Reflection;
 using System.Text;
 using Acrol.App.Backends;
+using Acrol.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace Acrol.App.ViewModels;
 
-public enum Page { Stations, Setup, Settings }
+public enum Page { Stations, Maker, Setup, Settings }
 
-public sealed partial class MainViewModel(IReadOnlyList<IBackend> backends, AppSettings settings, IPlatform platform) : ObservableObject
+public sealed partial class MainViewModel : ObservableObject
 {
+    private readonly IReadOnlyList<IBackend> _backends;
+    private readonly AppSettings _settings;
+    private readonly IPlatform _platform;
     private const string Project = "https://github.com/acrol-project/";
     private readonly StringBuilder _log = new();
-    private IBackend? _backend = backends.FirstOrDefault(b => b.Name == settings.Backend) ?? backends.FirstOrDefault();
+    private IBackend? _backend;
     private Dictionary<string, (DateTime Changed, PackInfo? Pack)> _packs = [];
     private bool _started;
 
+    /// <param name="projects">Where stations being made are kept.</param>
+    public MainViewModel(IReadOnlyList<IBackend> backends, AppSettings settings, IPlatform platform, string projects)
+    {
+        (_backends, _settings, _platform) = (backends, settings, platform);
+        _backend = backends.FirstOrDefault(b => b.Name == settings.Backend) ?? backends.FirstOrDefault();
+        Games = backends.Select(b => b.Name).ToList();
+        Maker = new MakerViewModel(platform, Dialog, settings, projects, AddBuilt);
+    }
+
     public Dialog Dialog { get; } = new();
+    public MakerViewModel Maker { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OnStations), nameof(OnSetup), nameof(OnSettings))]
+    [NotifyPropertyChangedFor(nameof(OnStations), nameof(OnMaker), nameof(OnSetup), nameof(OnSettings))]
     private Page _page;
 
     [ObservableProperty]
@@ -44,6 +58,7 @@ public sealed partial class MainViewModel(IReadOnlyList<IBackend> backends, AppS
 
     public bool IsIdle => !IsBusy;
     public bool OnStations => Page == Page.Stations;
+    public bool OnMaker => Page == Page.Maker;
     public bool OnSetup => Page == Page.Setup;
     public bool OnSettings => Page == Page.Settings;
 
@@ -92,9 +107,14 @@ public sealed partial class MainViewModel(IReadOnlyList<IBackend> backends, AppS
     public string Log => _log.ToString();
     public bool HasLog => _log.Length > 0;
 
-    private Dictionary<string, string> Options => settings.For(_backend!.Name);
+    private Dictionary<string, string> Options => _settings.For(_backend!.Name);
 
-    [RelayCommand] private void GoTo(Page page) => Page = page;
+    [RelayCommand]
+    private void GoTo(Page page)
+    {
+        if (page != Page.Maker) Maker.Station?.StopPlaying();
+        Page = page;
+    }
 
     /// <summary>Reads the state of the game and the stations folder again.</summary>
     [RelayCommand]
@@ -148,33 +168,50 @@ public sealed partial class MainViewModel(IReadOnlyList<IBackend> backends, AppS
     private CheckRow Row(SetupCheck check)
     {
         string key = $"{_backend!.Name}/{check.Code}";
-        return new CheckRow(check, settings.Ticked.Contains(key), ticked =>
+        return new CheckRow(check, _settings.Ticked.Contains(key), ticked =>
         {
-            if (ticked) settings.Ticked.Add(key);
-            else settings.Ticked.Remove(key);
-            settings.Save();
+            if (ticked) _settings.Ticked.Add(key);
+            else _settings.Ticked.Remove(key);
+            _settings.Save();
             Checks = Report!.Checks.Select(Row).ToList();
-        }, () => Choose(check.Choose!), platform.OpenUrl);
+        }, () => Choose(check.Choose!), _platform.OpenUrl);
     }
 
     private async Task Choose(SetupOption option)
     {
-        string? chosen = option.File == null ? await platform.PickFolder(option.Label) : await platform.PickFile(option.Label, option.File);
+        string? chosen = option.File == null ? await _platform.PickFolder(option.Label) : await _platform.PickFile(option.Label, option.File);
         if (chosen != null) await SetOption(option.Option, chosen);
     }
 
     private async Task SetOption(string option, string value)
     {
         Options[option] = value;
-        settings.Save();
+        _settings.Save();
         await Refresh();
     }
 
     [RelayCommand]
-    private async Task AddStation() => await Add(await platform.PickPacks());
+    private async Task AddStation() => await Add(await _platform.PickPacks());
+
+    /// <summary>Takes what was dropped on the window: finished stations anywhere, the rest only where stations are made.</summary>
+    public async Task Drop(IReadOnlyList<string> files)
+    {
+        if (Dialog.IsOpen) return;
+        bool station = files.Any(f => File.Exists(Path.Combine(f, AcrolInfo.ManifestFileName)));
+        if (station) GoTo(Page.Maker);
+        if (station || OnMaker && !files.All(f => f.EndsWith(AcrolInfo.PackExtension, StringComparison.OrdinalIgnoreCase))) await Maker.Drop(files);
+        else await Add(files);
+    }
+
+    private async Task AddBuilt(string file)
+    {
+        if (Report == null) await Dialog.Tell("The station was not added", "The app could not find out where your stations are. The Stations page says why. The finished file stays where it is.");
+        else await Add([file], replace: true);
+    }
 
     /// <summary>Puts packs into the stations folder. The game stays as it is until it is updated.</summary>
-    public async Task Add(IReadOnlyList<string> files)
+    /// <param name="replace">Whether an earlier version is replaced without a question.</param>
+    public async Task Add(IReadOnlyList<string> files, bool replace = false)
     {
         if (Report == null || IsBusy || Dialog.IsOpen) return;
         foreach (string file in files)
@@ -187,14 +224,14 @@ public sealed partial class MainViewModel(IReadOnlyList<IBackend> backends, AppS
                 continue;
             }
             StationStatus? known = Report.Stations.FirstOrDefault(s => s.Id == pack.Id && s.File != null);
-            if (known != null && !await Dialog.Ask($"Replace {known.Name}?", "You already have this station. The new file takes the place of the old one.", "Replace")) continue;
+            if (known != null && !replace && !await Dialog.Ask($"Replace {known.Name}?", "You already have this station. The new file takes the place of the old one.", "Replace")) continue;
             string folder = StationsFolder;
             try { await Task.Run(() => StationFolder.Add(file, folder, known?.File)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await Dialog.Tell($"{name} cannot be added", e.Message); }
             await Refresh();
             if (Report == null) return;
         }
-        if (files.Count > 0) Page = Page.Stations;
+        if (files.Count > 0) GoTo(Page.Stations);
     }
 
     private async Task Remove(StationRow row)
@@ -202,7 +239,7 @@ public sealed partial class MainViewModel(IReadOnlyList<IBackend> backends, AppS
         if (IsBusy || Dialog.IsOpen) return;
         string after = row.State is "new" or "broken" ? "" : " It stays in the game until you update the game.";
         if (!await Dialog.Ask($"Remove {row.Name}?", "Its file goes to the Recycle Bin." + after, "Remove")) return;
-        try { platform.MoveToRecycleBin(row.File!); }
+        try { _platform.MoveToRecycleBin(row.File!); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { await Dialog.Tell("The file was not removed", e.Message); }
         await Refresh();
     }
@@ -266,7 +303,7 @@ public sealed partial class MainViewModel(IReadOnlyList<IBackend> backends, AppS
     [RelayCommand]
     private async Task ChooseStationsFolder()
     {
-        if (await platform.PickFolder("Choose the stations folder") is { } folder) await SetOption("--stations", folder);
+        if (await _platform.PickFolder("Choose the stations folder") is { } folder) await SetOption("--stations", folder);
     }
 
     [RelayCommand]
@@ -274,14 +311,14 @@ public sealed partial class MainViewModel(IReadOnlyList<IBackend> backends, AppS
     {
         if (Report == null) return;
         Directory.CreateDirectory(StationsFolder);
-        platform.Show(StationsFolder);
+        _platform.Show(StationsFolder);
     }
 
-    [RelayCommand] private void ShowGameFolder() => platform.Show(GameFolder!);
-    [RelayCommand] private Task CopyLog() => platform.Copy(Log);
-    [RelayCommand] private void OpenPage(string page) => platform.OpenUrl(Project + page);
+    [RelayCommand] private void ShowGameFolder() => _platform.Show(GameFolder!);
+    [RelayCommand] private Task CopyLog() => _platform.Copy(Log);
+    [RelayCommand] private void OpenPage(string page) => _platform.OpenUrl(Project + page);
 
-    public IReadOnlyList<string> Games { get; } = backends.Select(b => b.Name).ToList();
+    public IReadOnlyList<string> Games { get; }
     public bool HasSeveralGames => Games.Count > 1;
 
     public string? Game
@@ -290,9 +327,9 @@ public sealed partial class MainViewModel(IReadOnlyList<IBackend> backends, AppS
         set
         {
             if (value == null || value == _backend?.Name || IsBusy) return;
-            _backend = backends.First(b => b.Name == value);
-            settings.Backend = value;
-            settings.Save();
+            _backend = _backends.First(b => b.Name == value);
+            _settings.Backend = value;
+            _settings.Save();
             _started = false;
             OnPropertyChanged();
             _ = Refresh();

@@ -22,7 +22,7 @@ public sealed class ModelTests : IDisposable
 
     private async Task<MainViewModel> Start()
     {
-        var model = new MainViewModel([_backend], AppSettings.Load(SettingsFile), _platform);
+        var model = new MainViewModel([_backend], AppSettings.Load(SettingsFile), _platform, Path.Combine(_root, "projects"));
         await model.Refresh();
         return model;
     }
@@ -194,7 +194,7 @@ public sealed class ModelTests : IDisposable
         Assert.Null(model.Failure);
         Assert.Single(model.Stations);
 
-        var alone = new MainViewModel([], AppSettings.Load(SettingsFile), _platform);
+        var alone = new MainViewModel([], AppSettings.Load(SettingsFile), _platform, Path.Combine(_root, "projects"));
         await alone.Refresh();
         Assert.NotNull(alone.Failure);
     }

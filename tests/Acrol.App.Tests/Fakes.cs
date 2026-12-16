@@ -61,11 +61,15 @@ internal sealed class FakePlatform : IPlatform
     public List<string> Opened { get; } = [];
     public string? Copied { get; private set; }
     public List<string> Packs { get; } = [];
+    public List<string> Files { get; } = [];
+    public string? Playing { get; private set; }
     public string? Choice { get; set; }
 
     public Task<IReadOnlyList<string>> PickPacks() => Task.FromResult<IReadOnlyList<string>>(Packs);
     public Task<string?> PickFolder(string title) => Task.FromResult(Choice);
     public Task<string?> PickFile(string title, string name) => Task.FromResult(Choice);
+    public Task<IReadOnlyList<string>> PickFiles(string title, string kind, IReadOnlyList<string> extensions, bool several) => Task.FromResult<IReadOnlyList<string>>([.. Files]);
+    public void Play(string? file) => Playing = file;
     public void OpenUrl(string url) => Opened.Add(url);
     public void Show(string path) => Opened.Add(path);
     public Task Copy(string text) { Copied = text; return Task.CompletedTask; }

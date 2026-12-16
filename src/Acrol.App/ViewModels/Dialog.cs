@@ -18,6 +18,13 @@ public sealed partial class Dialog : ObservableObject
     [ObservableProperty] private IReadOnlyList<string> _warnings = [];
     [ObservableProperty] private bool _isWaiting;
 
+    /// <summary>Stops what is being waited for, when that is possible.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanStop))]
+    private Action? _stop;
+
+    public bool CanStop => Stop != null;
+
     /// <summary>In percent.</summary>
     [ObservableProperty] private double _progress;
 
@@ -25,7 +32,7 @@ public sealed partial class Dialog : ObservableObject
     /// <param name="no">Null when there is nothing to choose.</param>
     public async Task<bool> Ask(string title, string text, string yes, string? no = "Cancel", IReadOnlyList<PlannedChange>? changes = null, IReadOnlyList<string>? warnings = null)
     {
-        (Title, Text, Yes, No, Changes, Warnings, IsWaiting) = (title, text, yes, no, changes ?? [], warnings ?? [], false);
+        (Title, Text, Yes, No, Changes, Warnings, IsWaiting, Stop) = (title, text, yes, no, changes ?? [], warnings ?? [], false, null);
         _answer = new TaskCompletionSource<bool>();
         IsOpen = true;
         bool result = await _answer.Task;
@@ -36,9 +43,9 @@ public sealed partial class Dialog : ObservableObject
 
     public Task Tell(string title, string text) => Ask(title, text, "OK", null);
 
-    public void Wait(string title, string text, double progress)
+    public void Wait(string title, string text, double progress, Action? stop = null)
     {
-        (Title, Text, Yes, No, Changes, Warnings, IsWaiting, Progress) = (title, text, null, null, [], [], true, progress);
+        (Title, Text, Yes, No, Changes, Warnings, IsWaiting, Progress, Stop) = (title, text, null, null, [], [], true, progress, stop);
         IsOpen = true;
     }
 
@@ -47,8 +54,10 @@ public sealed partial class Dialog : ObservableObject
     {
         _answer?.TrySetResult(false);
         IsOpen = false;
+        Stop = null;
     }
 
     [RelayCommand] private void Accept() => _answer?.TrySetResult(true);
+    [RelayCommand] private void StopWaiting() => Stop?.Invoke();
     [RelayCommand] private void Refuse() => _answer?.TrySetResult(false);
 }

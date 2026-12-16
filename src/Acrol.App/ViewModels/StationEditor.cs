@@ -1,0 +1,484 @@
+using System.Text.RegularExpressions;
+using Acrol.App.Making;
+using Acrol.Authoring;
+using Acrol.Core.Packs;
+using Avalonia.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Newtonsoft.Json.Linq;
+using SkiaSharp;
+
+namespace Acrol.App.ViewModels;
+
+/// <summary>The station being made. Every change is saved a moment later.</summary>
+public sealed partial class StationEditor : ObservableObject, IDisposable
+{
+    private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(400);
+    private readonly MakerViewModel _maker;
+    private readonly StationProject _project;
+    private readonly CancellationTokenSource _closed = new();
+    private readonly Dictionary<string, byte[]> _pictures = [];     // not written yet, by file
+    private int _changes;
+    private SKBitmap? _logoSource, _iconSource;
+    private string? _logoFile, _iconFile;       // written by this app since the station was opened; others are never overwritten
+    private SoundRow? _playing;
+    private CancellationTokenSource? _stopPlaying;
+
+    public StationEditor(MakerViewModel maker, StationProject project)
+    {
+        (_maker, _project) = (maker, project);
+        Lists =
+        [
+            new SoundList("tracks", "song", "Songs", "Add songs", "Two or three are enough to try things out. Add more for a station you will keep, because songs repeat."),
+            new SoundList("segments", "clip", "Host clips", "Add host clips", "Someone talking. Clips play between songs, so make them fit anywhere."),
+            new SoundList("idents", "jingle", "Jingles", "Add jingles", "They say or sing the station's name. Make them at least three seconds long."),
+            new SoundList("ads", "ad", "Adverts", "Add adverts", "Your own adverts, played between songs.")
+        ];
+        foreach (SoundList list in Lists)
+            foreach (JObject entry in project.Entries(list.Key)) list.Rows.Add(new SoundRow(this, list, entry));
+        _shown = Lists[0];
+        _shown.IsShown = true;
+        _logo = Existing("logo");
+        _icon = Existing("logoMono");
+    }
+
+    public IReadOnlyList<SoundList> Lists { get; }
+    public string Folder => _project.Folder;
+    internal bool IsSaved { get; private set; } = true;
+    internal StationProject Project => _project;
+
+    // Details. An empty box takes the field out of the file.
+
+    public string Heading => Name.Length > 0 ? Name : "Station without a name";
+    public string Name { get => Text("name"); set { if (SetText("name", value, keepEmpty: true)) OnPropertyChanged(nameof(Heading)); } }
+    public string Frequency { get => Text("frequency"); set => SetText("frequency", value); }
+    public string Genre { get => Text("genre"); set => SetText("genre", value); }
+    public string Tagline { get => Text("tagline"); set => SetText("tagline", value); }
+    public string Language { get => Text("language"); set => SetText("language", value); }
+    public string Version { get => Text("version"); set => SetText("version", value); }
+
+    /// <summary>One per line.</summary>
+    public string Authors
+    {
+        get => string.Join("\n", (_project.Json["authors"] as JArray ?? []).Select(a => (string?)a));
+        set
+        {
+            string[] names = (value ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            if (string.Join("\n", names) == Authors) return;
+            if (names.Length == 0) _project.Json.Remove("authors");
+            else _project.Json["authors"] = new JArray(names);
+            Changed();
+        }
+    }
+
+    public bool GameAds { get => GameContent("ads"); set => SetGameContent("ads", value); }
+    public bool GameNews { get => GameContent("news"); set => SetGameContent("news", value); }
+
+    private string Text(string field) => (string?)_project.Json[field] ?? "";
+
+    private bool SetText(string field, string? value, bool keepEmpty = false)
+    {
+        value = (value ?? "").Trim();
+        if (value == Text(field)) return false;
+        if (value.Length == 0 && !keepEmpty) _project.Json.Remove(field);
+        else _project.Json[field] = value;
+        Changed();
+        return true;
+    }
+
+    private bool GameContent(string field) => (bool?)(_project.Json["gameContent"] as JObject)?[field] == true;
+
+    private void SetGameContent(string field, bool value)
+    {
+        if (value == GameContent(field)) return;
+        if (_project.Json["gameContent"] is not JObject content) _project.Json["gameContent"] = content = [];
+        if (value) content[field] = true;
+        else content.Remove(field);
+        if (content.Count == 0) _project.Json.Remove("gameContent");
+        Changed();
+    }
+
+    // Hosts: the file has a list of them, the screen only a name at each clip.
+
+    internal string HostOf(JObject clip) => (string?)Host((string?)clip["host"])?["name"] ?? "";
+
+    private JObject? Host(string? id) => id == null ? null : _project.Entries("hosts").FirstOrDefault(h => (string?)h["id"] == id);
+
+    internal void SetHost(JObject clip, string? name)
+    {
+        name = (name ?? "").Trim();
+        if (name == HostOf(clip)) return;
+        JObject? old = Host((string?)clip["host"]), same = _project.Entries("hosts").FirstOrDefault(h => (string?)h["name"] == name);
+        bool onlyHere = old != null && _project.Entries("segments").Count(s => (string?)s["host"] == (string?)old["id"]) == 1;
+        if (name.Length > 0 && same == null && onlyHere) old!["name"] = name;
+        else
+        {
+            if (name.Length == 0) clip.Remove("host");
+            else
+            {
+                if (same == null) _project.Add("hosts", same = new JObject { ["id"] = _project.FreeId("hosts", "host"), ["name"] = name });
+                clip["host"] = (string?)same["id"];
+            }
+            if (onlyHere) _project.Remove("hosts", old!);
+        }
+        Changed();
+    }
+
+    // Saving and checking.
+
+    [ObservableProperty] private string _saveText = "";
+    [ObservableProperty] private IReadOnlyList<string> _problems = [];
+    [ObservableProperty] private bool _isReady;
+    [ObservableProperty] private string _summary = "";
+
+    internal async void Changed()
+    {
+        int change = ++_changes;
+        IsSaved = false;
+        SaveText = "Saving";
+        try { await Task.Delay(SaveDelay, _closed.Token); }
+        catch (OperationCanceledException) { return; }
+        if (change == _changes) await Flush();
+    }
+
+    /// <summary>Saves now.</summary>
+    /// <returns>Whether the folder holds what the screen shows.</returns>
+    public bool Save()
+    {
+        if (IsSaved) return true;
+        try
+        {
+            foreach ((string file, byte[] data) in _pictures) File.WriteAllBytes(_project.FullPath(file), data);
+            _pictures.Clear();
+            _project.Save();
+            IsSaved = true;
+            SaveText = "Every change is saved";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            SaveText = "Not saved: " + e.Message;
+        }
+        return IsSaved;
+    }
+
+    /// <summary>Saves now, and checks the station.</summary>
+    public async Task Flush()
+    {
+        if (!Save()) return;
+        int change = _changes;
+        IReadOnlyList<Diagnostic> found = (await Task.Run(() => PackLoader.Load(Folder))).Diagnostics;
+        if (change == _changes) ShowProblems(found);
+    }
+
+    private void ShowProblems(IReadOnlyList<Diagnostic> found)
+    {
+        var station = new List<string>();
+        var rows = new Dictionary<SoundRow, string>();
+        foreach (Diagnostic d in found.Where(d => d.Severity == Severity.Error))
+        {
+            Match place = Regex.Match(d.Path, @"^(\w+)\[(\d+)\]\.?(.*)$");
+            SoundRow? row = place.Success ? Lists.FirstOrDefault(l => l.Key == place.Groups[1].Value)?.Rows.ElementAtOrDefault(int.Parse(place.Groups[2].Value)) : null;
+            if (row == null) station.Add(Explain(d));
+            else rows.TryAdd(row, Explain(d, row, place.Groups[3].Value));
+        }
+        foreach (SoundList list in Lists)
+        {
+            foreach (SoundRow row in list.Rows) row.Problem = rows.GetValueOrDefault(row);
+            int bad = list.Rows.Count(r => r.Problem != null);
+            if (bad > 0) station.Add($"{list.Title}: {bad} of {list.Rows.Count} need a look.");
+        }
+        Problems = station.Distinct().ToList();
+        IsReady = Problems.Count == 0;
+        Sum();
+    }
+
+    private void Sum()
+    {
+        TimeSpan music = Lists[0].Rows.Aggregate(TimeSpan.Zero, (sum, r) => sum + r.Length);
+        int songs = Lists[0].Rows.Count;
+        Summary = !IsReady ? "Still to do" : $"Ready to build: {songs} {(songs == 1 ? "song" : "songs")}" + (music == default ? "." : $", {SoundRow.Minutes(music)} of music.");
+    }
+
+    private static string Explain(Diagnostic d) => d.Path switch
+    {
+        "name" => "Give the station a name.",
+        "tracks" when d.Code == "missing-field" => "Add a song.",
+        "logo" => d.Code == "missing-field" ? "Choose a picture for the logo." : "The logo cannot be used. Choose its picture again.",
+        "logoMono" or "logoSmall" => "The wheel icon cannot be used. Choose its picture again.",
+        "language" => "Write the language as a code, such as en or fr-CA.",
+        "version" => "Write the version as three numbers, such as 1.0.0.",
+        _ => d.Path.Length == 0 ? d.Message : $"{d.Path}: {d.Message}"
+    };
+
+    private static string Explain(Diagnostic d, SoundRow row, string field) => (field, d.Code) switch
+    {
+        ("title", _) => "It needs a title.",
+        ("artist", _) => "It needs an artist.",
+        ("file", "missing-file") => $"Its file is gone: {row.File}",
+        ("tracks", "unknown-reference") => "It was about a song that is no longer here. Remove it, or change it in station.json.",
+        _ => d.Message
+    };
+
+    // Pictures.
+
+    [ObservableProperty] private Bitmap? _logo;
+    [ObservableProperty] private Bitmap? _icon;
+
+    /// <summary>The logo can be zoomed only while the app has the picture it was made from.</summary>
+    [ObservableProperty] private bool _canZoom;
+
+    private double _zoom = 1, _iconLevel = 0.5;
+    private bool _iconInverted, _iconFromLogo = true;
+
+    public bool HasLogo => _project.Json["logo"] != null;
+
+    public double Zoom
+    {
+        get => _zoom;
+        set
+        {
+            if (_logoSource == null || !SetProperty(ref _zoom, value)) return;
+            MakeLogo();
+            if (_iconFromLogo) MakeIcon();
+        }
+    }
+
+    public double IconLevel { get => _iconLevel; set { if (SetProperty(ref _iconLevel, value)) MakeIcon(); } }
+    public bool IconInverted { get => _iconInverted; set { if (SetProperty(ref _iconInverted, value)) MakeIcon(); } }
+
+    private Bitmap? Existing(string field)
+    {
+        try { return (string?)_project.Json[field] is { } file ? Show(File.ReadAllBytes(_project.FullPath(file))) : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    internal static Bitmap? Show(byte[] picture)
+    {
+        try { return new Bitmap(new MemoryStream(picture)); }
+        catch (Exception) { return null; }      // a picture that cannot be shown is no reason to fail
+    }
+
+    [RelayCommand]
+    private async Task ChooseLogo() { if (await _maker.PickPicture("Choose the logo") is { } file) await UsePicture(file); }
+
+    [RelayCommand]
+    private async Task ChooseIcon() { if (await _maker.PickPicture("Choose the wheel icon") is { } file) await UsePicture(file, onlyIcon: true); }
+
+    /// <summary>Makes the logo and the wheel icon from a picture, or only the icon.</summary>
+    public async Task UsePicture(string file, bool onlyIcon = false)
+    {
+        SKBitmap? picture = await Task.Run(() => LogoMaker.Open(file));
+        if (picture == null)
+        {
+            await _maker.Dialog.Tell("This picture cannot be used", $"ACROL cannot read {Path.GetFileName(file)}. Use a PNG, JPEG, WebP, BMP or GIF picture.");
+            return;
+        }
+        if (onlyIcon)
+        {
+            using (picture) _iconSource = LogoMaker.Logo(picture, 1);
+            _iconFromLogo = false;
+        }
+        else
+        {
+            _logoSource?.Dispose();
+            _logoSource = picture;
+            _zoom = 1;
+            OnPropertyChanged(nameof(Zoom));
+            CanZoom = true;
+            _iconFromLogo = true;
+            MakeLogo();
+        }
+        (_iconLevel, _iconInverted) = LogoMaker.Suggest(_iconSource!);
+        OnPropertyChanged(nameof(IconLevel));
+        OnPropertyChanged(nameof(IconInverted));
+        MakeIcon();
+    }
+
+    private void MakeLogo()
+    {
+        SKBitmap logo = LogoMaker.Logo(_logoSource!, _zoom);
+        Logo = Put("logo", _logoFile ??= _project.FreeFile("logo", ".png"), logo);
+        if (_iconFromLogo) _iconSource = logo;
+        if (_project.Json["logoSmall"] != null) _project.Json.Remove("logoSmall");      // it showed the old one; the build makes a new one
+        OnPropertyChanged(nameof(HasLogo));
+    }
+
+    private void MakeIcon()
+    {
+        if (_iconSource == null)
+        {
+            // Opened with a finished logo: start from that.
+            if ((string?)_project.Json["logo"] is not { } file || LogoMaker.Open(_project.FullPath(file)) is not { } existing) return;
+            using (existing) _iconSource = LogoMaker.Logo(existing, 1);
+        }
+        using SKBitmap icon = LogoMaker.Icon(_iconSource, _iconLevel, _iconInverted);
+        Icon = Put("logoMono", _iconFile ??= _project.FreeFile("logo-mono", ".png"), icon);
+    }
+
+    private Bitmap? Put(string field, string file, SKBitmap picture)
+    {
+        byte[] png = LogoMaker.Png(picture);
+        _pictures[file] = png;
+        _project.Json[field] = file;
+        Changed();
+        return Show(png);
+    }
+
+    // Sounds.
+
+    [ObservableProperty] private SoundList _shown;
+
+    [RelayCommand]
+    private void ShowList(SoundList list)
+    {
+        foreach (SoundList l in Lists) l.IsShown = l == list;
+        Shown = list;
+    }
+
+    [RelayCommand]
+    private async Task AddSounds() => await Add(Shown, await _maker.Platform.PickFiles(Shown.AddText, "Sound files", SoundFiles.Extensions));
+
+    /// <summary>Copies sound files into the station's folder and lists them.</summary>
+    public async Task Add(SoundList list, IReadOnlyList<string> files)
+    {
+        if (files.Count == 0 || await _maker.GetFfmpeg() is not { } ffmpeg || _maker.Dialog.IsOpen) return;
+        var failed = new List<string>();
+        using var stop = new CancellationTokenSource();
+        try
+        {
+            for (int i = 0; i < files.Count; i++)
+            {
+                _maker.Dialog.Wait(list.AddText, Path.GetFileName(files[i]), 100.0 * i / files.Count, stop.Cancel);
+                try { await Add(ffmpeg, list, files[i], stop.Token); }
+                catch (BuildException e) { failed.Add(e.Message); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { failed.Add($"{Path.GetFileName(files[i])}: {e.Message}"); }
+            }
+        }
+        catch (OperationCanceledException) { }      // what was added stays
+        _maker.Dialog.Close();
+        list.CountChanged();
+        Changed();
+        await Flush();
+        if (failed.Count > 0) await _maker.Dialog.Ask("Some files could not be added", "The others are in the station.", "OK", null, warnings: failed);
+    }
+
+    private async Task Add(Ffmpeg ffmpeg, SoundList list, string source, CancellationToken cancel)
+    {
+        if (!SoundFiles.Accepts(source)) throw new BuildException($"{Path.GetFileName(source)}: ACROL cannot use this kind of file.");
+        string? file = await Task.Run(() => Present(list, source), cancel);
+        SoundInfo info;
+        if (file != null) info = await ffmpeg.DescribeAsync(_project.FullPath(file), cancel);
+        else
+        {
+            file = _project.FreeFile(Wanted(list, source), SoundFiles.PackExtension(source));
+            string target = _project.FullPath(file);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            try
+            {
+                if (SoundFiles.NeedsConversion(source)) await ffmpeg.ConvertAsync(source, target, cancel);
+                else await Task.Run(() => File.Copy(source, target), cancel);
+                info = await ffmpeg.DescribeAsync(target, cancel);
+            }
+            catch
+            {
+                File.Delete(target);
+                throw;
+            }
+        }
+
+        SongLabels labels = SongLabels.From(source, info.Tags);
+        bool song = list.Key == "tracks";
+        var entry = new JObject { ["id"] = _project.FreeId(list.Key, StationProject.Slug(song && labels.Title.Length > 0 ? labels.Title : Path.GetFileNameWithoutExtension(source)) ?? list.Prefix) };
+        if (list.Key == "segments") entry["kind"] = "chatter";
+        if (list.Key == "idents") entry["kind"] = "jingle";
+        entry["file"] = file;
+        if (song)
+        {
+            entry["title"] = labels.Title;
+            entry["artist"] = labels.Artist;
+            if (labels.Album != null) entry["album"] = labels.Album;
+            if (labels.Year != null) entry["year"] = labels.Year;
+        }
+        _project.Add(list.Key, entry);
+        list.Rows.Add(new SoundRow(this, list, entry) { Length = info.Length });
+    }
+
+    private static string Wanted(SoundList list, string source) => $"audio/{list.Prefix}-{StationProject.Slug(Path.GetFileNameWithoutExtension(source)) ?? "file"}";
+
+    /// <summary>A file already in the folder is used where it is, and one that was copied before is not copied again.</summary>
+    private string? Present(SoundList list, string source)
+    {
+        if (SoundFiles.NeedsConversion(source)) return null;
+        string extension = SoundFiles.PackExtension(source), inside = Path.GetRelativePath(Folder, source).Replace('\\', '/');
+        if (!Path.IsPathRooted(inside) && !inside.StartsWith("../", StringComparison.Ordinal) && Path.GetExtension(source).Equals(extension, StringComparison.OrdinalIgnoreCase)) return inside;
+        string earlier = Wanted(list, source) + extension, path = _project.FullPath(earlier);
+        return File.Exists(path) && new FileInfo(path).Length == new FileInfo(source).Length && File.ReadAllBytes(path).AsSpan().SequenceEqual(File.ReadAllBytes(source)) ? earlier : null;
+    }
+
+    /// <summary>Takes a sound out of the station. Its file stays in the folder, where the app may not be the only one using it.</summary>
+    internal void Remove(SoundRow row)
+    {
+        if (_playing == row) StopPlaying();
+        if (row.IsClip) SetHost(row.Json, "");
+        _project.Remove(row.List.Key, row.Json);
+        row.List.Rows.Remove(row);
+        row.List.CountChanged();
+        Changed();
+    }
+
+    /// <summary>Finds out how long the sounds are, for a station that was just opened.</summary>
+    internal async Task Measure()
+    {
+        if (await _maker.GetFfmpeg() is not { } ffmpeg) return;
+        try
+        {
+            foreach (SoundRow row in Lists.SelectMany(l => l.Rows).Where(r => r.Length == default).ToList())
+                try { row.Length = (await ffmpeg.DescribeAsync(_project.FullPath(row.File), _closed.Token)).Length; }
+                catch (BuildException) { }      // the check and the build explain what is wrong with it
+            Sum();
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    internal async Task Play(SoundRow row)
+    {
+        bool stopOnly = _playing == row;
+        StopPlaying();
+        if (stopOnly || await _maker.GetFfmpeg() is not { } ffmpeg) return;
+        using var stop = new CancellationTokenSource();
+        string sound = Path.Combine(Path.GetTempPath(), $"acrol-listen-{Guid.NewGuid():N}.wav");
+        (_stopPlaying, _playing, row.IsPlaying) = (stop, row, true);
+        try
+        {
+            await ffmpeg.DecodeAsync(_project.FullPath(row.File), sound, stop.Token);
+            TimeSpan length = (await ffmpeg.DescribeAsync(sound, stop.Token)).Length;
+            _maker.Platform.Play(sound);
+            await Task.Delay(length + TimeSpan.FromSeconds(0.5), stop.Token);
+        }
+        catch (OperationCanceledException) { }
+        catch (BuildException e) { row.Problem = e.Message; }
+        row.IsPlaying = false;
+        if (_stopPlaying == stop) StopPlaying();
+        try { File.Delete(sound); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }      // Windows clears this folder itself
+    }
+
+    internal void StopPlaying()
+    {
+        if (_stopPlaying is not { } stop) return;
+        (_stopPlaying, _playing) = (null, null);
+        _maker.Platform.Play(null);
+        stop.Cancel();
+    }
+
+    [RelayCommand] private void ShowFolder() => _maker.Platform.Show(Folder);
+    [RelayCommand] private Task Build() => _maker.Build(this);
+    [RelayCommand] private void Close() => _maker.CloseStation();
+
+    public void Dispose()
+    {
+        StopPlaying();
+        _closed.Cancel();
+        _logoSource?.Dispose();
+    }
+}
