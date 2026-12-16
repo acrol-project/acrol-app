@@ -1,0 +1,89 @@
+name: Release
+
+# Started by hand. Makes the download, and a draft release when asked to. Someone has to look at the draft and publish it;
+# only then does its version tag come to exist.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, such as 0.2.0. It needs a file in docs/release-notes.
+        required: true
+      draft:
+        description: Make a draft release. Otherwise this only tries the build and keeps nothing.
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: write
+
+env:
+  # What goes into the download besides this repository.
+  CORE_COMMIT: 7278d48a38a01fee003d5072d7b455901626037e
+  GTA5_COMMIT: 8259ae8d78e7302e6370afbe73d6d31113781e22
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: acrol-app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: acrol-app
+      - uses: actions/checkout@v7
+        with:
+          repository: acrol-project/acrol-core
+          ref: ${{ env.CORE_COMMIT }}
+          path: acrol-core
+      - uses: actions/checkout@v7
+        with:
+          repository: acrol-project/acrol-gta5-enhanced
+          ref: ${{ env.GTA5_COMMIT }}
+          path: acrol-gta5-enhanced
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: if (-not (Test-Path "docs/release-notes/$env:VERSION.md")) { throw "There are no release notes for $env:VERSION." }
+      - run: choco install ffmpeg --no-progress -y      # only for the tests
+      - run: |
+          foreach ($repository in '../acrol-core', '../acrol-gta5-enhanced', '.') {
+            dotnet test $repository -c Release
+            if ($LASTEXITCODE -ne 0) { throw "The tests of $repository failed." }
+          }
+      - run: ./pack.ps1 -Version $env:VERSION -Step Files
+
+      # Signing, see docs/code-signing.md in acrol-gta5-enhanced. Skipped until the SignPath settings exist.
+      - id: unsigned
+        if: vars.SIGNPATH_ORGANIZATION_ID != '' && inputs.draft
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned
+          path: acrol-app/artifacts/release/ACROL
+      - if: steps.unsigned.outputs.artifact-id != ''
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 14400      # someone has to approve it by hand
+          output-artifact-directory: acrol-app/artifacts/release/ACROL
+          parameters: |
+            version: ${{ toJSON(env.VERSION) }}
+      - if: steps.unsigned.outputs.artifact-id != ''
+        run: |
+          $bad = Get-ChildItem artifacts/release/ACROL/acrol* -Include *.exe, *.dll | Get-AuthenticodeSignature | Where-Object Status -ne 'Valid'
+          if ($bad) { $bad | Format-List Path, StatusMessage; throw 'Not every program is signed.' }
+
+      - run: ./pack.ps1 -Version $env:VERSION -Step Zip
+      - if: inputs.draft
+        run: |
+          $zip = "artifacts/release/ACROL-$env:VERSION-GTA5-Enhanced.zip"
+          (Get-Content "docs/release-notes/$env:VERSION.md" -Raw) + "`nSHA-256 of the zip: ``$((Get-FileHash $zip).Hash)```n" | Set-Content artifacts/release/notes.md
+          gh release create "v$env:VERSION" --draft --target $env:GITHUB_SHA --title "ACROL $env:VERSION" --notes-file artifacts/release/notes.md $zip
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -3,6 +3,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AssemblyName>acrol-app</AssemblyName>
+    <AssemblyTitle>ACROL</AssemblyTitle>
     <RootNamespace>Acrol.App</RootNamespace>
     <ApplicationIcon>Assets\acrol.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>

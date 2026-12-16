@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What SignPath may sign: our own programs only. This is a copy for reference; the one that counts is set at SignPath. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="acrol-app.exe" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="acrol-app.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="acrol.exe" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="acrol.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="acrol-gta5.exe" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="acrol-gta5.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="Acrol.Core.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="Acrol.Authoring.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="Acrol.Gta5.Formats.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+  </zip-file>
+</artifact-configuration>

@@ -13,9 +13,12 @@ Every dependency is checked for compatibility with the MIT licence before it is 
 | MicroCom.Runtime | 0.11.7 | MIT | Used by Avalonia |
 | Tmds.DBus.Protocol | 0.94.1 | MIT | Used by Avalonia |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT, Copyright (c) .NET Foundation and Contributors | Connecting the window to the code |
+| NVorbis | 0.10.5 | MIT, Copyright (c) 2020 Andrew Ward | Decoding station sound (through acrol-gta5-enhanced) |
 | Newtonsoft.Json | 13.0.3 | MIT, Copyright (c) 2007 James Newton-King | Reading and writing station packs (also through acrol-core) |
+| .NET runtime, with its program launcher | 10.0 | MIT, Copyright (c) .NET Foundation and Contributors, except for the two files below. Further notices in its `THIRD-PARTY-NOTICES.TXT` | Running the programs |
+| `coreclr.dll` and `Microsoft.DiaSymReader.Native.amd64.dll` of the .NET runtime | 10.0 | [.NET Library License](https://dotnet.microsoft.com/dotnet_library_license.htm) by Microsoft. They may be shared as part of a program, not by themselves | Running the programs |
 
-The full texts have to go into every download.
+The full texts are in the folder `licenses` of every download. `pack.ps1` stops when one is missing.
 
 ## Build and test only (not shipped)
 
@@ -32,5 +35,4 @@ The full texts have to go into every download.
 
 | Tool | Used for |
 |---|---|
-| .NET 10 runtime (MIT) | Running the app |
 | ffmpeg 5.1 or newer (LGPL or GPL, depending on the build) | The station maker. Run as a separate program |

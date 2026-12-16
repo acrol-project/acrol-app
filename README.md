@@ -46,7 +46,9 @@ dotnet publish src\Acrol.App -c Release -o artifacts\ACROL
 dotnet publish ..\acrol-gta5-enhanced\src\Acrol.Gta5.Cli -c Release -o artifacts\ACROL
 ```
 
-Then start `artifacts\ACROL\acrol-app.exe`. To see pictures of every screen, set `ACROL_SCREENSHOTS` to a folder before running the tests. The tests of the station maker need ffmpeg, and are skipped without it.
+Then start `artifacts\ACROL\acrol-app.exe`. `pack.ps1 -Version 0.0.0` makes the complete download, with the .NET runtime. **Release** under Actions does the same on GitHub and can leave a draft release. Its notes are in `docs/release-notes`.
+
+To see pictures of every screen, set `ACROL_SCREENSHOTS` to a folder before running the tests. The tests of the station maker need ffmpeg, and are skipped without it.
 
 Avalonia's build tools normally send statistics about each build to its makers. This repository turns that off.
 
