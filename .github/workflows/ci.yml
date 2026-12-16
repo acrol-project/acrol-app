@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: acrol-app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: acrol-app
+      - uses: actions/checkout@v7
+        with:
+          repository: acrol-project/acrol-core
+          path: acrol-core
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build -c Release
+      - run: dotnet test -c Release --no-build

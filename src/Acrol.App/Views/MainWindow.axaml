@@ -1,0 +1,217 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Acrol.App.ViewModels" xmlns:b="using:Acrol.App.Backends"
+        x:Class="Acrol.App.Views.MainWindow" x:DataType="vm:MainViewModel"
+        Title="ACROL" Icon="/Assets/acrol.ico" Width="860" Height="620" MinWidth="640" MinHeight="460"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Page}" DragDrop.AllowDrop="True">
+  <Panel>
+    <Grid ColumnDefinitions="180,*" IsEnabled="{Binding !Dialog.IsOpen}">
+
+      <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Padding="12">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Bottom" Classes="quiet" Text="{Binding GameName}" TextWrapping="Wrap" Margin="12,0" IsVisible="{Binding !HasSeveralGames}" />
+          <ComboBox DockPanel.Dock="Bottom" ItemsSource="{Binding Games}" SelectedItem="{Binding Game}" IsVisible="{Binding HasSeveralGames}" IsEnabled="{Binding IsIdle}" HorizontalAlignment="Stretch" />
+          <StackPanel Spacing="4">
+            <TextBlock Classes="title" Text="ACROL" Margin="12,4,0,12" />
+            <Button Name="StationsTab" Classes="nav" Classes.here="{Binding OnStations}" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Stations}" Content="Stations" />
+            <Button Name="SetupTab" Classes="nav" Classes.here="{Binding OnSetup}" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Setup}" HorizontalContentAlignment="Stretch">
+              <DockPanel>
+                <Ellipse DockPanel.Dock="Right" Width="8" Height="8" Fill="#EF9F27" IsVisible="{Binding SetupIncomplete}" ToolTip.Tip="Something is left to do" />
+                <TextBlock Text="Setup" />
+              </DockPanel>
+            </Button>
+            <Button Name="SettingsTab" Classes="nav" Classes.here="{Binding OnSettings}" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Settings}" Content="Settings" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <DockPanel Grid.Column="1" Margin="24,20">
+        <Border DockPanel.Dock="Top" Classes="notice warn" Margin="0,0,0,16" IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" />
+        </Border>
+        <Border DockPanel.Dock="Top" Classes="notice bad" Margin="0,0,0,16" IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="{Binding Failure}" TextWrapping="Wrap" />
+            <Button Content="Try again" Command="{Binding RefreshCommand}" />
+          </StackPanel>
+        </Border>
+
+        <Panel>
+          <DockPanel IsVisible="{Binding OnStations}">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+              <Button Name="AddButton" DockPanel.Dock="Right" Content="Add station" Command="{Binding AddStationCommand}" IsEnabled="{Binding IsIdle}" />
+              <TextBlock Classes="title" Text="Your stations" VerticalAlignment="Center" />
+            </DockPanel>
+            <Border DockPanel.Dock="Top" Classes="notice bad" Margin="0,0,0,12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" />
+            </Border>
+            <Border DockPanel.Dock="Top" Classes="notice news" Margin="0,0,0,12" IsVisible="{Binding SetupIncomplete}">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Open setup" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Setup}" Margin="12,0,0,0" />
+                <TextBlock Text="The setup is not complete, so the stations may not show up in the game." TextWrapping="Wrap" VerticalAlignment="Center" />
+              </DockPanel>
+            </Border>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+              <Button Name="UpdateButton" DockPanel.Dock="Right" Classes="accent" Content="{Binding UpdateText}" Command="{Binding UpdateCommand}" IsVisible="{Binding CanUpdate}" IsEnabled="{Binding IsIdle}" Margin="12,0,0,0" />
+              <TextBlock Classes="quiet" Text="{Binding Summary}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+            <ScrollViewer>
+              <StackPanel>
+                <ItemsControl ItemsSource="{Binding Stations}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:StationRow">
+                      <Border Classes="row">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                          <Border Width="44" Height="44" CornerRadius="22" Background="Black" ClipToBounds="True" VerticalAlignment="Center">
+                            <Image Source="{Binding Logo}" Stretch="UniformToFill" />
+                          </Border>
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Classes="strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="quiet" Text="{Binding Details}" TextWrapping="Wrap" />
+                          </StackPanel>
+                          <Border Grid.Column="2" Classes="pill" Classes.good="{Binding IsCurrent}" Classes.news="{Binding IsWaiting}" Classes.bad="{Binding IsBroken}">
+                            <TextBlock FontSize="12" Text="{Binding StateText}" />
+                          </Border>
+                          <Button Grid.Column="3" Content="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" VerticalAlignment="Center" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel IsVisible="{Binding HasNoStations}" Spacing="4" Margin="0,24">
+                  <TextBlock Classes="strong" Text="Add your first station" HorizontalAlignment="Center" />
+                  <TextBlock Classes="quiet" Text="A station is one .radiopack file, made by you or by someone else." HorizontalAlignment="Center" />
+                  <Button Content="How to make a station" Command="{Binding OpenPageCommand}" CommandParameter="acrol-core/blob/main/docs/make-a-station.md" HorizontalAlignment="Center" Margin="0,8,0,0" />
+                </StackPanel>
+                <Panel Margin="0,8,0,0">
+                  <Rectangle Stroke="{DynamicResource Quiet}" StrokeThickness="1" StrokeDashArray="4,4" RadiusX="6" RadiusY="6" />
+                  <TextBlock Classes="quiet" Text="Drop .radiopack files here to add them" HorizontalAlignment="Center" Margin="12" />
+                </Panel>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+
+          <DockPanel IsVisible="{Binding OnSetup}">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                <Button Content="Open game folder" Command="{Binding ShowGameFolderCommand}" IsVisible="{Binding GameFolder, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <Button Content="Check again" Command="{Binding RefreshCommand}" IsEnabled="{Binding IsIdle}" />
+              </StackPanel>
+              <TextBlock Classes="title" Text="Setup" VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Top" Classes="quiet" TextWrapping="Wrap" Margin="0,0,0,12" Text="What the game needs to play your stations. These programs are made by others: ACROL does not install them for you." />
+            <ScrollViewer>
+              <ItemsControl ItemsSource="{Binding Checks}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:CheckRow">
+                    <Border Classes="row">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Panel Width="20" Height="20" VerticalAlignment="Top">
+                          <Path IsVisible="{Binding IsOk}" Data="M3,11 L8,16 L17,5" Stroke="#1D9E75" StrokeThickness="2.5" />
+                          <Path IsVisible="{Binding IsMissing}" Data="M5,5 L15,15 M15,5 L5,15" Stroke="#E24B4A" StrokeThickness="2.5" />
+                          <Ellipse IsVisible="{Binding IsOpen}" Width="14" Height="14" Stroke="#EF9F27" StrokeThickness="2.5" />
+                        </Panel>
+                        <StackPanel Grid.Column="1" Spacing="6">
+                          <TextBlock Classes="strong" Text="{Binding Title}" />
+                          <TextBlock Classes="quiet" Text="{Binding Message}" TextWrapping="Wrap" />
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <CheckBox Content="I have done this" IsChecked="{Binding Ticked}" IsVisible="{Binding CanTick}" Margin="0,0,8,0" />
+                            <Button Content="{Binding ChooseText}" Command="{Binding ChooseCommand}" IsVisible="{Binding ChooseText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <ItemsControl ItemsSource="{Binding Links}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:LinkRow">
+                                  <Button Content="{Binding Text}" Command="{Binding Command}" />
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </StackPanel>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
+
+          <ScrollViewer IsVisible="{Binding OnSettings}">
+            <StackPanel>
+              <TextBlock Classes="title" Text="Settings" Margin="0,0,0,12" />
+              <Border Classes="row">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="strong" Text="Stations folder" />
+                  <TextBlock Classes="quiet" Text="{Binding StationsFolder}" TextWrapping="Wrap" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Open" Command="{Binding ShowStationsFolderCommand}" />
+                    <Button Content="Choose another" Command="{Binding ChooseStationsFolderCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <Border Classes="row" IsVisible="{Binding IsInstalled}">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="strong" Text="Take ACROL out of the game" />
+                  <TextBlock Classes="quiet" Text="Removes every ACROL station from the game, after asking. Your station files stay." TextWrapping="Wrap" />
+                  <Button Name="UninstallButton" Content="Take out" Command="{Binding UninstallCommand}" IsEnabled="{Binding IsIdle}" />
+                </StackPanel>
+              </Border>
+              <Border Classes="row">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="strong" Text="Log of the last change" />
+                  <TextBlock Classes="quiet" Text="Nothing was done since the app started." IsVisible="{Binding !HasLog}" />
+                  <SelectableTextBlock Text="{Binding Log}" TextWrapping="Wrap" FontFamily="Consolas, monospace" FontSize="12" IsVisible="{Binding HasLog}" />
+                  <Button Content="Copy" Command="{Binding CopyLogCommand}" IsVisible="{Binding HasLog}" />
+                </StackPanel>
+              </Border>
+              <Border Classes="row">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="strong" Text="{x:Static vm:MainViewModel.VersionText}" />
+                  <TextBlock Classes="quiet" TextWrapping="Wrap" Text="Free and open source, under the MIT licence. The app never connects to the internet by itself; these buttons open your browser." />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Project page" Command="{Binding OpenPageCommand}" CommandParameter="" />
+                    <Button Content="Privacy and code signing" Command="{Binding OpenPageCommand}" CommandParameter="acrol-gta5-enhanced/blob/main/docs/code-signing.md" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </Panel>
+      </DockPanel>
+    </Grid>
+
+    <Border Name="DialogPanel" Background="{DynamicResource Veil}" IsVisible="{Binding Dialog.IsOpen}">
+      <Border Background="{DynamicResource Page}" CornerRadius="10" Padding="24" MaxWidth="560" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Classes="title" Text="{Binding Dialog.Title}" TextWrapping="Wrap" Margin="0,0,0,12" />
+          <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,20,0,0" IsVisible="{Binding !Dialog.IsWaiting}">
+            <Button Name="NoButton" Content="{Binding Dialog.No}" Command="{Binding Dialog.RefuseCommand}" IsVisible="{Binding Dialog.No, Converter={x:Static ObjectConverters.IsNotNull}}" IsCancel="True" />
+            <Button Name="YesButton" Classes="accent" Content="{Binding Dialog.Yes}" Command="{Binding Dialog.AcceptCommand}" />
+          </StackPanel>
+          <ScrollViewer>
+            <StackPanel Spacing="12" MinWidth="380">
+              <TextBlock Text="{Binding Dialog.Text}" TextWrapping="Wrap" />
+              <ProgressBar IsVisible="{Binding Dialog.IsWaiting}" Value="{Binding Dialog.Progress}" Maximum="100" />
+              <ItemsControl ItemsSource="{Binding Dialog.Changes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="b:PlannedChange">
+                    <StackPanel Margin="0,0,0,10">
+                      <TextBlock Classes="strong" Text="{Binding Title}" TextWrapping="Wrap" />
+                      <TextBlock Classes="quiet" Text="{Binding Path}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ItemsControl ItemsSource="{Binding Dialog.Warnings}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Border Classes="notice warn" Margin="0,0,0,8">
+                      <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Border>
+  </Panel>
+</Window>

@@ -1,0 +1,4 @@
+<Project>
+  <!-- Avalonia's build tools send statistics about each build to its makers. This replaces that step with nothing. -->
+  <Target Name="AvaloniaStats" />
+</Project>
