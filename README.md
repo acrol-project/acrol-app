@@ -4,7 +4,7 @@ The window for [ACROL](https://github.com/acrol-project), Arkan's Custom Radio O
 
 > **Story Mode only.** Never start GTA Online with mods installed. The app never starts the game for you.
 
-**Status: in development.** There is no download yet. Until then, use the [command-line version](https://github.com/acrol-project/acrol-gta5-enhanced).
+**[Download the latest version](https://github.com/acrol-project/acrol-app/releases/latest)** and follow the [install guide](https://github.com/acrol-project/acrol-gta5-enhanced/blob/main/docs/install.md). ACROL is in early development.
 
 ## What it does
 
