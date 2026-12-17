@@ -8,10 +8,17 @@
 
       <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Padding="12">
         <DockPanel>
-          <TextBlock DockPanel.Dock="Bottom" Classes="quiet" Text="{Binding GameName}" TextWrapping="Wrap" Margin="12,0" IsVisible="{Binding !HasSeveralGames}" />
-          <ComboBox DockPanel.Dock="Bottom" ItemsSource="{Binding Games}" SelectedItem="{Binding Game}" IsVisible="{Binding HasSeveralGames}" IsEnabled="{Binding IsIdle}" HorizontalAlignment="Stretch" />
           <StackPanel Spacing="4">
-            <TextBlock Classes="title" Text="ACROL" Margin="12,4,0,12" />
+            <TextBlock Classes="title" Text="ACROL" Margin="12,4,0,0" />
+            <TextBlock Classes="quiet" Text="{Binding GameName}" TextWrapping="Wrap" Margin="12,0,0,12" IsVisible="{Binding !HasSeveralGames}" />
+            <ComboBox Name="GameBox" ItemsSource="{Binding Games}" SelectedItem="{Binding Game}" IsVisible="{Binding HasSeveralGames}" IsEnabled="{Binding IsIdle}" HorizontalAlignment="Stretch" Margin="0,8,0,12"
+                      AutomationProperties.Name="Game">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:GameRow">
+                  <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
             <Button Name="StationsTab" Classes="nav" Classes.here="{Binding OnStations}" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Stations}" Content="Stations" />
             <Button Name="MakerTab" Classes="nav" Classes.here="{Binding OnMaker}" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Maker}" Content="Station maker" />
             <Button Name="SetupTab" Classes="nav" Classes.here="{Binding OnSetup}" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Setup}" HorizontalContentAlignment="Stretch">
@@ -105,6 +112,7 @@
             </DockPanel>
             <TextBlock DockPanel.Dock="Top" Classes="quiet" TextWrapping="Wrap" Margin="0,0,0,12" Text="What the game needs to play your stations. These programs are made by others: ACROL does not install them for you." />
             <ScrollViewer>
+              <StackPanel>
               <ItemsControl ItemsSource="{Binding Checks}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:CheckRow">
@@ -135,6 +143,17 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <ItemsControl ItemsSource="{Binding MissingGames}" Margin="0,12,0,0">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:MissingGameRow">
+                    <DockPanel Margin="0,4">
+                      <Button DockPanel.Dock="Right" Content="Choose folder" Command="{Binding ChooseCommand}" Margin="12,0,0,0" />
+                      <TextBlock Classes="quiet" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              </StackPanel>
             </ScrollViewer>
           </DockPanel>
 

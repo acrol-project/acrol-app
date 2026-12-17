@@ -59,7 +59,11 @@ public sealed class WindowTests : IDisposable
         {
             Packs.Write(Stations, "one", "Night Drive FM");
             Packs.Write(Stations, "two", "The longest station name that is allowed");
-            var backend = new FakeBackend(Stations) { LoaderFound = false };
+            var backend = new FakeBackend(Stations)
+            {
+                LoaderFound = false,
+                GameList = [new("enhanced", "GTA V Enhanced", @"C:\E"), new("legacy", "GTA V Legacy", @"C:\L"), new("other", "Another Game", null)]
+            };
             backend.InGame["one"] = "Night Drive FM";
             backend.InGame["three"] = "Desert Talk";
             var window = new MainWindow();

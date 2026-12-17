@@ -2,6 +2,11 @@ namespace Acrol.App.Backends;
 
 // What a game backend tells programs. Described in docs/backend-protocol.md in acrol-core.
 
+public sealed record GamesReport(int Protocol, IReadOnlyList<GameInfo> Games);
+
+/// <param name="Folder">Null when the game was not found.</param>
+public sealed record GameInfo(string Id, string Name, string? Folder);
+
 public sealed record StatusReport(
     int Protocol, string GameName, string Warning, string? GameFolder, string StationsFolder, bool Installed, bool NeedsSync,
     IReadOnlyList<StationStatus> Stations, IReadOnlyList<BrokenPack> BrokenPacks, IReadOnlyList<SetupCheck> Checks, IReadOnlyList<SetupProblem> Problems);
@@ -13,7 +18,8 @@ public sealed record BrokenPack(string File, string Message);
 
 public sealed record SetupCheck(string Code, string Title, bool? Ok, bool BlocksSync, string Message, SetupOption? Choose, IReadOnlyList<SetupLink> Links);
 
-public sealed record SetupOption(string Option, string Label, string? File);
+/// <param name="Shared">Whether the choice holds for all games of the backend.</param>
+public sealed record SetupOption(string Option, string Label, string? File, bool Shared = false);
 
 public sealed record SetupLink(string Text, string Url);
 

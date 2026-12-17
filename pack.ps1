@@ -79,7 +79,7 @@ if ($Step -ne 'Zip') {
     Move-Program 'acrol-app' (Join-Path $files 'ACROL.exe') 'app\acrol-app.dll'
     Move-Program 'acrol' (Join-Path $files 'commands\acrol.exe') '..\app\acrol.dll'
     @"
-ACROL $Version, for GTA V Enhanced
+ACROL $Version, for GTA V Enhanced and GTA V Legacy
 
 STORY MODE ONLY. Never start GTA Online with mods installed.
 
@@ -103,6 +103,6 @@ https://dotnet.microsoft.com/dotnet_library_license.htm
 }
 if ($Step -eq 'Files') { return }
 
-$zip = Join-Path $out "ACROL-$Version-GTA5-Enhanced.zip"
+$zip = Join-Path $out "ACROL-$Version.zip"
 Compress-Archive $files $zip -Force
 [pscustomobject]@{ Name = Split-Path $zip -Leaf; MB = [math]::Round((Get-Item $zip).Length / 1MB, 1); SHA256 = (Get-FileHash $zip).Hash } | Format-List | Out-Host

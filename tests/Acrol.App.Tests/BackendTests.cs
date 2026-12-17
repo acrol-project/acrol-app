@@ -31,6 +31,11 @@ public sealed class BackendTests : IDisposable
         Assert.Null(Assert.Single(report.Checks).Ok);
     }
 
+    [Fact]
+    public async Task Reads_the_games() => Assert.Equal([new GameInfo("a", "Game A", @"C:\A"), new GameInfo("b", "Game B", null)], await Script("""
+            echo {"protocol":1,"games":[{"id":"a","name":"Game A","folder":"C:\\A"},{"id":"b","name":"Game B","folder":null}]}
+            """).Games());
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

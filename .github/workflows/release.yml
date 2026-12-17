@@ -82,7 +82,7 @@ jobs:
       - run: ./pack.ps1 -Version $env:VERSION -Step Zip
       - if: inputs.draft
         run: |
-          $zip = "artifacts/release/ACROL-$env:VERSION-GTA5-Enhanced.zip"
+          $zip = "artifacts/release/ACROL-$env:VERSION.zip"
           (Get-Content "docs/release-notes/$env:VERSION.md" -Raw) + "`nSHA-256 of the zip: ``$((Get-FileHash $zip).Hash)```n" | Set-Content artifacts/release/notes.md
           gh release create "v$env:VERSION" --draft --target $env:GITHUB_SHA --title "ACROL $env:VERSION" --notes-file artifacts/release/notes.md $zip
         env:

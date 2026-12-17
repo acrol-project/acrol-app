@@ -16,7 +16,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IPlatform _platform;
     private const string Project = "https://github.com/acrol-project/";
     private readonly StringBuilder _log = new();
-    private IBackend? _backend;
+    private GameRow? _game;
     private Dictionary<string, (DateTime Changed, PackInfo? Pack)> _packs = [];
     private bool _started;
 
@@ -24,8 +24,6 @@ public sealed partial class MainViewModel : ObservableObject
     public MainViewModel(IReadOnlyList<IBackend> backends, AppSettings settings, IPlatform platform, string projects)
     {
         (_backends, _settings, _platform) = (backends, settings, platform);
-        _backend = backends.FirstOrDefault(b => b.Name == settings.Backend) ?? backends.FirstOrDefault();
-        Games = backends.Select(b => b.Name).ToList();
         Maker = new MakerViewModel(platform, Dialog, settings, projects, AddBuilt);
     }
 
@@ -107,7 +105,12 @@ public sealed partial class MainViewModel : ObservableObject
     public string Log => _log.ToString();
     public bool HasLog => _log.Length > 0;
 
-    private Dictionary<string, string> Options => _settings.For(_backend!.Name);
+    private Dictionary<string, string> Options(GameRow game)
+    {
+        var options = new Dictionary<string, string>(_settings.For(game.Key)) { ["--edition"] = game.Id };
+        if (_settings.Stations != null) options["--stations"] = _settings.Stations;
+        return options;
+    }
 
     [RelayCommand]
     private void GoTo(Page page)
@@ -128,14 +131,15 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async Task Read()
     {
-        if (_backend == null)
+        if (_backends.Count == 0)
         {
             Failure = "No game tool was found next to the app. Unzip the whole download again, and start the app from there.";
             return;
         }
         try
         {
-            StatusReport report = await _backend.Status(Options);
+            await ReadGames();
+            StatusReport report = await _game!.Backend.Status(Options(_game));
             _packs = await Task.Run(() => ReadPacks(report));
             Stations = [.. report.BrokenPacks.Select(p => new StationRow(p, Remove)), .. report.Stations.Select(s => new StationRow(s, s.File == null ? null : _packs[s.File].Pack, Remove))];
             Report = report;
@@ -153,6 +157,32 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Finds out which games there are, and takes the one used last, or else the first one that is installed.</summary>
+    private async Task ReadGames()
+    {
+        var all = new List<GameRow>();
+        foreach (IBackend backend in _backends)
+        {
+            List<GameRow> games = (await backend.Games()).Select(g => new GameRow(backend, g.Id, g.Name, g.Folder != null)).ToList();
+            if (games.Count > 0) _settings.MoveToGame(backend.Name, games[0].Key);
+            all.AddRange(games.Select(g => g with { Found = g.Found || _settings.For(g.Key).ContainsKey("--game") }));
+        }
+        if (all.Count == 0) throw new BackendException("The game tool does not name any game. Unzip the whole download again.");
+        string? wanted = _game?.Key ?? _settings.Game;
+        _game = all.FirstOrDefault(g => g.Key == wanted) ?? all.FirstOrDefault(g => g.Found) ?? all[0];
+        List<GameRow> shown = all.Where(g => g.Found || g == _game).ToList();
+        if (!shown.SequenceEqual(Games)) Games = shown;       // the list on screen closes when it is replaced
+        MissingGames = all.Except(shown).Select(g => new MissingGameRow(g.Name, new AsyncRelayCommand(() => ChooseFolder(g)))).ToList();
+        OnPropertyChanged(nameof(Game));
+    }
+
+    private async Task ChooseFolder(GameRow game)
+    {
+        if (IsBusy || await _platform.PickFolder($"Choose the folder of {game.Name}") is not { } folder) return;
+        _settings.For(game.Key)["--game"] = folder;
+        await Use(game);
+    }
+
     /// <summary>Reads only the packs that changed since the last time.</summary>
     private Dictionary<string, (DateTime, PackInfo?)> ReadPacks(StatusReport report)
     {
@@ -167,7 +197,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private CheckRow Row(SetupCheck check)
     {
-        string key = $"{_backend!.Name}/{check.Code}";
+        string key = $"{_game!.Key}/{check.Code}";
         return new CheckRow(check, _settings.Ticked.Contains(key), ticked =>
         {
             if (ticked) _settings.Ticked.Add(key);
@@ -180,12 +210,10 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task Choose(SetupOption option)
     {
         string? chosen = option.File == null ? await _platform.PickFolder(option.Label) : await _platform.PickFile(option.Label, option.File);
-        if (chosen != null) await SetOption(option.Option, chosen);
-    }
-
-    private async Task SetOption(string option, string value)
-    {
-        Options[option] = value;
+        if (chosen == null) return;
+        // Games that were not found get it too, for when they are.
+        IEnumerable<string> games = option.Shared ? (await _game!.Backend.Games()).Select(g => $"{_game.Backend.Name}/{g.Id}") : [_game!.Key];
+        foreach (string game in games) _settings.For(game)[option.Option] = chosen;
         _settings.Save();
         await Refresh();
     }
@@ -246,24 +274,24 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private Task Update() => OnlyUninstall ? Uninstall()
-        : Change("sync", "Updating the game", "Update the game?", "Update game", "The game is up to date", "Start it in Story Mode to hear your stations.");
+        : Change("sync", $"Updating {GameName}", $"Update {GameName}?", "Update game", $"{GameName} is up to date", "Start it in Story Mode to hear your stations.");
 
     [RelayCommand]
     private Task Uninstall() =>
-        Change("uninstall", "Taking ACROL out of the game", "Take ACROL out of the game?", "Take out", "ACROL is out of the game", "Your station files were not touched.");
+        Change("uninstall", $"Taking ACROL out of {GameName}", $"Take ACROL out of {GameName}?", "Take out", $"ACROL is out of {GameName}", "Your station files were not touched.");
 
     private async Task Change(string command, string waiting, string question, string yes, string done, string doneText)
     {
-        if (IsBusy || Dialog.IsOpen || _backend == null) return;
+        if (IsBusy || Dialog.IsOpen || _game == null) return;
         IsBusy = true;
         _log.Clear();
         string? title = null, text = null;
         try
         {
-            var options = new Dictionary<string, string>(Options);
+            var options = Options(_game);
             if (command == "sync" && Report?.Problems.FirstOrDefault(p => p.SyncOption != null)?.SyncOption is { } option) options[option] = "";
             Dialog.Wait(waiting, "Looking at the game", 0);
-            bool changed = await _backend.Run(command, options, async q =>
+            bool changed = await _game.Backend.Run(command, options, async q =>
             {
                 string intro = (command == "sync" ? "This will be written." : "This will be removed.") + " The game's own files are not touched.";
                 bool go = await Dialog.Ask(question, intro, yes, "Cancel", q.Changes, q.Warnings);
@@ -287,7 +315,23 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(Log));
         OnPropertyChanged(nameof(HasLog));
         await Refresh();
+        if (title == done && command == "sync" && await OthersToUpdate() is { Count: > 0 } others) text += $"\n\nStill with the old stations: {string.Join(", ", others)}. Switch to that game to update it too.";
         if (title != null) await Dialog.Tell(title, text!);
+    }
+
+    /// <summary>Other games that have ACROL in them, but not the latest stations.</summary>
+    private async Task<List<string>> OthersToUpdate()
+    {
+        var names = new List<string>();
+        foreach (GameRow game in Games.Where(g => g != _game))
+        {
+            try
+            {
+                if (await game.Backend.Status(Options(game)) is { Installed: true, NeedsSync: true }) names.Add(game.Name);
+            }
+            catch (BackendException) { }        // seen when the player switches to it
+        }
+        return names;
     }
 
     /// <summary>Backends explain problems in terms of their own options. Here the player has buttons instead.</summary>
@@ -303,7 +347,10 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task ChooseStationsFolder()
     {
-        if (await _platform.PickFolder("Choose the stations folder") is { } folder) await SetOption("--stations", folder);
+        if (await _platform.PickFolder("Choose the stations folder") is not { } folder) return;
+        _settings.Stations = folder;
+        _settings.Save();
+        await Refresh();
     }
 
     [RelayCommand]
@@ -318,21 +365,31 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand] private Task CopyLog() => _platform.Copy(Log);
     [RelayCommand] private void OpenPage(string page) => _platform.OpenUrl(Project + page);
 
-    public IReadOnlyList<string> Games { get; }
+    /// <summary>The games to choose from: those that are on this computer.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSeveralGames))]
+    private IReadOnlyList<GameRow> _games = [];
+
+    [ObservableProperty] private IReadOnlyList<MissingGameRow> _missingGames = [];
+
     public bool HasSeveralGames => Games.Count > 1;
 
-    public string? Game
+    public GameRow? Game
     {
-        get => _backend?.Name;
+        get => _game;
         set
         {
-            if (value == null || value == _backend?.Name || IsBusy) return;
-            _backend = _backends.First(b => b.Name == value);
-            _settings.Backend = value;
-            _settings.Save();
-            _started = false;
-            OnPropertyChanged();
-            _ = Refresh();
+            if (value != null && value.Key != _game?.Key && !IsBusy) _ = Use(value);
         }
+    }
+
+    private Task Use(GameRow game)
+    {
+        _game = game;
+        _settings.Game = game.Key;
+        _settings.Save();
+        _started = false;
+        OnPropertyChanged(nameof(Game));
+        return Refresh();
     }
 }

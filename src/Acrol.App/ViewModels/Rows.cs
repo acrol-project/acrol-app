@@ -4,6 +4,20 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Acrol.App.ViewModels;
 
+/// <summary>A game to choose.</summary>
+/// <param name="Id">What its backend calls it.</param>
+public sealed record GameRow(IBackend Backend, string Id, string Name, bool Found)
+{
+    /// <summary>What its settings are kept under.</summary>
+    public string Key => $"{Backend.Name}/{Id}";
+}
+
+/// <summary>A game that ACROL could not find by itself.</summary>
+public sealed record MissingGameRow(string Name, IAsyncRelayCommand ChooseCommand)
+{
+    public string Text => $"{Name} was not found on this computer. If you have it, choose its folder.";
+}
+
 /// <summary>A station, or a pack that cannot be used.</summary>
 public sealed class StationRow
 {

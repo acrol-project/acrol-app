@@ -51,13 +51,13 @@ public sealed class ModelTests : IDisposable
         Assert.Empty(_backend.Runs);
 
         Task update = model.UpdateCommand.ExecuteAsync(null);
-        await Answer(model, "Update the game?", yes: false);
+        await Answer(model, "Update Fake Game?", yes: false);
         await update;
         Assert.Empty(_backend.InGame);
         Assert.False(model.Dialog.IsOpen);
 
         update = model.UpdateCommand.ExecuteAsync(null);
-        await Answer(model, "Update the game?", yes: true);
+        await Answer(model, "Update Fake Game?", yes: true);
         await Answer(model, "up to date", yes: true);
         await update;
         Assert.Equal("Everything is up to date.", model.Summary);
@@ -72,7 +72,7 @@ public sealed class ModelTests : IDisposable
 
         update = model.UpdateCommand.ExecuteAsync(null);
         await Answer(model, "Take ACROL out", yes: true);
-        await Answer(model, "out of the game", yes: true);
+        await Answer(model, "out of Fake Game", yes: true);
         await update;
         Assert.Equal("uninstall", _backend.Runs[^1].Command);
         Assert.True(model.HasNoStations);
@@ -165,7 +165,7 @@ public sealed class ModelTests : IDisposable
         Assert.Equal("The copy is outdated.", model.Problem);
         Assert.True(model.CanUpdate);
         Task update = model.UpdateCommand.ExecuteAsync(null);
-        await Answer(model, "Update the game?", yes: true);
+        await Answer(model, "Update Fake Game?", yes: true);
         await Answer(model, "up to date", yes: true);
         await update;
         Assert.True(_backend.Runs[0].Options.ContainsKey("--replace-copy"));
@@ -208,7 +208,7 @@ public sealed class ModelTests : IDisposable
         _backend.WhileChanging = () => { during = model.IsChangingGame; return Task.CompletedTask; };
         Task update = model.UpdateCommand.ExecuteAsync(null);
         Assert.False(model.IsChangingGame);
-        await Answer(model, "Update the game?", yes: true);
+        await Answer(model, "Update Fake Game?", yes: true);
         await Answer(model, "up to date", yes: true);
         await update;
         Assert.True(during);

@@ -4,11 +4,14 @@ using System.Text.Json;
 
 namespace Acrol.App.Backends;
 
-/// <summary>The program that puts stations into one game.</summary>
+/// <summary>The program that puts stations into a game, or into several that are closely related.</summary>
 public interface IBackend
 {
     /// <summary>Such as "acrol-gta5".</summary>
     string Name { get; }
+
+    /// <summary>Every game it can handle, installed or not.</summary>
+    Task<IReadOnlyList<GameInfo>> Games();
 
     Task<StatusReport> Status(IReadOnlyDictionary<string, string> options);
 
@@ -29,13 +32,17 @@ public sealed class Backend(string program) : IBackend
     public static IReadOnlyList<IBackend> FindAll(string folder) =>
         Directory.GetFiles(folder, "acrol-*.exe").Order(StringComparer.OrdinalIgnoreCase).Select(f => new Backend(f)).Where(b => b.Name != "acrol-app").ToList<IBackend>();
 
-    public async Task<StatusReport> Status(IReadOnlyDictionary<string, string> options)
+    public async Task<IReadOnlyList<GameInfo>> Games() => (await Report<GamesReport>("games", new Dictionary<string, string>())).Games;
+
+    public Task<StatusReport> Status(IReadOnlyDictionary<string, string> options) => Report<StatusReport>("status", options);
+
+    private async Task<T> Report<T>(string command, IReadOnlyDictionary<string, string> options) where T : class
     {
-        StatusReport? report = null;
-        await Talk("status", options, (message, _) =>
+        T? report = null;
+        await Talk(command, options, (message, _) =>
         {
             if (message.TryGetProperty("protocol", out JsonElement protocol))
-                report = protocol.GetInt32() == Protocol ? message.Deserialize<StatusReport>(Json)
+                report = protocol.GetInt32() == Protocol ? message.Deserialize<T>(Json)
                     : throw new BackendException($"{Name} does not fit this version of the app. Use both from the same download.");
             return Task.CompletedTask;
         });

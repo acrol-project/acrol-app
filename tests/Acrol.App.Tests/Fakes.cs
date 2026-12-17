@@ -13,29 +13,38 @@ internal sealed class FakeBackend(string stations) : IBackend
     public string? Error { get; set; }
     public SetupProblem? Problem { get; set; }
     public BackendException? Failure { get; set; }
-    public Dictionary<string, string> InGame { get; } = [];
+    public List<GameInfo> GameList { get; set; } = [new("fake", "Fake Game", @"C:\Game")];
+
+    /// <summary>The stations in the first game.</summary>
+    public Dictionary<string, string> InGame => In(GameList[0].Id);
+    public Dictionary<string, string> In(string game) => _inGames.TryGetValue(game, out var found) ? found : _inGames[game] = [];
+    private readonly Dictionary<string, Dictionary<string, string>> _inGames = [];
     public List<(string Command, Dictionary<string, string> Options)> Runs { get; } = [];
     public Dictionary<string, string> LastOptions { get; private set; } = [];
     public Func<Task> WhileChanging { get; set; } = () => Task.CompletedTask;
+
+    public Task<IReadOnlyList<GameInfo>> Games() => Task.FromResult<IReadOnlyList<GameInfo>>(GameList);
 
     public Task<StatusReport> Status(IReadOnlyDictionary<string, string> options)
     {
         LastOptions = new(options);
         if (Error != null) throw new BackendException(Error);
+        Dictionary<string, string> inGame = In(options["--edition"]);
         var rows = new List<StationStatus>();
         var broken = new List<BrokenPack>();
         foreach (string file in Directory.Exists(stations) ? Directory.GetFiles(stations, "*.radiopack") : [])
         {
             if (StationFolder.Read(file).Pack is not { } p) broken.Add(new BrokenPack(file, "It is damaged."));
-            else rows.Add(new StationStatus(p.Id, p.Name, InGame.ContainsKey(p.Id) ? "current" : "new", null, file));
+            else rows.Add(new StationStatus(p.Id, p.Name, inGame.ContainsKey(p.Id) ? "current" : "new", null, file));
         }
-        rows.AddRange(InGame.Where(g => rows.All(r => r.Id != g.Key)).Select(g => new StationStatus(g.Key, g.Value, "removed", 1, null)).ToList());
-        return Task.FromResult(new StatusReport(1, "Fake Game", "Story Mode only.", GameFound ? @"C:\Game" : null, stations, InGame.Count > 0,
+        rows.AddRange(inGame.Where(g => rows.All(r => r.Id != g.Key)).Select(g => new StationStatus(g.Key, g.Value, "removed", 1, null)).ToList());
+        return Task.FromResult(new StatusReport(1, GameList.Single(g => g.Id == options["--edition"]).Name, "Story Mode only.", GameFound ? @"C:\Game" : null, stations, inGame.Count > 0,
             Problem != null || rows.Any(r => r.State != "current"), rows, broken,
             [
                 new SetupCheck("game", "The game", GameFound, true, "Where the game is.", new SetupOption("--game", "Choose folder", null), []),
                 new SetupCheck("loader", "Loader", LoaderFound, false, "Makes the game load mods.", null, [new SetupLink("Download page", "https://example.org/loader")]),
-                new SetupCheck("cheat", "Anti-cheat is off", null, false, "Only you can tell.", null, [])
+                new SetupCheck("cheat", "Anti-cheat is off", null, false, "Only you can tell.", null, []),
+                new SetupCheck("tool", "Tool", true, true, "Makes a copy.", new SetupOption("--tool", "Choose tool.exe", "tool.exe", Shared: true), [])
             ], Problem == null ? [] : [Problem]));
     }
 
@@ -49,8 +58,9 @@ internal sealed class FakeBackend(string stations) : IBackend
         progress(new Step(1, 2, "Copying"));
         await WhileChanging();
         List<StationStatus> rows = [.. (await Status(options)).Stations];
-        InGame.Clear();
-        if (command == "sync") foreach (StationStatus s in rows.Where(r => r.File != null)) InGame[s.Id] = s.Name;
+        Dictionary<string, string> inGame = In(options["--edition"]);
+        inGame.Clear();
+        if (command == "sync") foreach (StationStatus s in rows.Where(r => r.File != null)) inGame[s.Id] = s.Name;
         Problem = null;
         return true;
     }

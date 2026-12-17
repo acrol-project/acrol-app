@@ -8,13 +8,16 @@ public sealed class AppSettings
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private string? _file;
 
-    /// <summary>The backend used last.</summary>
-    public string? Backend { get; set; }
+    /// <summary>The game used last, as "backend/game".</summary>
+    public string? Game { get; set; }
 
-    /// <summary>Options to pass to each backend, such as the game folder, by backend.</summary>
+    /// <summary>Where the player keeps their stations, for all games. Null for the usual place.</summary>
+    public string? Stations { get; set; }
+
+    /// <summary>Options to pass for each game, such as its folder, by "backend/game".</summary>
     public Dictionary<string, Dictionary<string, string>> Options { get; set; } = [];
 
-    /// <summary>Checks the player has ticked, as "backend/code".</summary>
+    /// <summary>Checks the player has ticked, as "backend/game/code".</summary>
     public HashSet<string> Ticked { get; set; } = [];
 
     /// <summary>The ffmpeg that was chosen by hand, for the station maker.</summary>
@@ -50,5 +53,20 @@ public sealed class AppSettings
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }      // asked again next time
     }
 
-    public Dictionary<string, string> For(string backend) => Options.TryGetValue(backend, out var found) && found != null ? found : Options[backend] = [];
+    public Dictionary<string, string> For(string game) => Options.TryGetValue(game, out var found) && found != null ? found : Options[game] = [];
+
+    /// <summary>Version 0.2 knew one game for each backend, and kept everything under the backend's name alone.</summary>
+    public void MoveToGame(string backend, string game)
+    {
+        if (Options.Remove(backend, out Dictionary<string, string>? options) && options != null)
+        {
+            if (options.Remove("--stations", out string? stations)) Stations ??= stations;
+            Options.TryAdd(game, options);
+        }
+        foreach (string old in Ticked.Where(t => t.StartsWith(backend + "/", StringComparison.Ordinal) && t.Count(c => c == '/') == 1).ToList())
+        {
+            Ticked.Remove(old);
+            Ticked.Add(game + old[backend.Length..]);
+        }
+    }
 }
