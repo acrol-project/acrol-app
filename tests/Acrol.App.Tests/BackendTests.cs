@@ -62,6 +62,40 @@ public sealed class BackendTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Windows_is_asked_after_the_player_and_only_when_needed(bool player, bool windows)
+    {
+        var order = new List<string>();
+        Backend script = Script("""
+            echo {"type":"question","question":"install","changes":[],"warnings":[],"permission":["permit","--game","C:\\My Game"]}
+            set /p answer=
+            echo {"type":"log","text":"%answer%"}
+            if "%answer%"=="yes" (echo {"type":"result","done":true}) else (echo {"type":"result","done":false})
+            """);
+        var backend = new Backend(Path.Combine(_folder, script.Name + ".cmd"))
+        {
+            AskWindows = (program, arguments) =>
+            {
+                Assert.EndsWith("acrol-test.cmd", program);
+                Assert.Equal(["permit", "--game", @"C:\My Game"], arguments);
+                order.Add("windows");
+                return Task.FromResult(windows);
+            }
+        };
+        Task<bool> run = backend.Run("sync", None, q =>
+        {
+            Assert.True(q.NeedsPermission);
+            order.Add("player");
+            return Task.FromResult(player);
+        }, _ => { }, order.Add);
+        if (player && !windows) Assert.Equal("permission-refused", (await Assert.ThrowsAsync<BackendException>(() => run)).Code);
+        else Assert.Equal(player, await run);
+        Assert.Equal(player ? ["player", "windows", windows ? "yes" : "no"] : ["player", "no"], order);
+    }
+
+    [Theory]
     [InlineData("""echo {"type":"error","code":"game-running","message":"Close it."}""" + "\nexit /b 1", "game-running", "Close it.")]
     [InlineData("echo Hello", "failed", "does not understand")]
     [InlineData("""echo {"protocol":2}""", "failed", "does not fit")]

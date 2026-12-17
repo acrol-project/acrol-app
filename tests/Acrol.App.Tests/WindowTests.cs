@@ -94,8 +94,10 @@ public sealed class WindowTests : IDisposable
 
             var copied = new TaskCompletionSource();
             backend.WhileChanging = () => copied.Task;
+            backend.WindowsAllows = true;
             Click(window, "UpdateButton");
             await Until(() => model.Dialog.IsOpen && !model.Dialog.IsWaiting);
+            Picture(window, "permission");
             Click(window, "YesButton");
             await Until(() => model.IsChangingGame && model.Dialog.IsWaiting);
             Picture(window, "progress");

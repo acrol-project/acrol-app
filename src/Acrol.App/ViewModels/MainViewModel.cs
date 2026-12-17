@@ -107,7 +107,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Windows lets no ordinary program, such as Explorer, drop files on one that runs as administrator.</summary>
-    public static string DropText => Environment.IsPrivilegedProcess ? "Windows does not allow dropping files here while ACROL runs as administrator. Use \"Add station\", or start ACROL normally." : "Drop .radiopack files here to add them";
+    public static string DropText => Environment.IsPrivilegedProcess ? "Windows does not allow dropping files here while ACROL runs as administrator. ACROL does not need that: start it normally." : "Drop .radiopack files here to add them";
 
     public static string VersionText => "ACROL app " + typeof(MainViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
     public string Log => _log.ToString();
@@ -327,9 +327,10 @@ public sealed partial class MainViewModel : ObservableObject
             bool changed = await _game.Backend.Run(command, options, async q =>
             {
                 string intro = (command == "sync" ? "This will be written." : "This will be removed.") + " The game's own files are not touched.";
-                bool go = await Dialog.Ask(question, intro, yes, "Cancel", q.Changes, q.Warnings);
+                if (q.NeedsPermission) intro += $"\n\nWindows protects the folder of {GameName}, so it will ask for your permission next. That lets you change the mods folder and nothing else, and is needed only once for this game.";
+                bool go = await Dialog.Ask(question, intro, yes, "Cancel", q.Changes, q.Warnings, q.NeedsPermission);
                 IsChangingGame = go;
-                if (go) Dialog.Wait(waiting, "Starting", 0);
+                if (go) Dialog.Wait(waiting, q.NeedsPermission ? "Windows is asking for your permission" : "Starting", 0);
                 return go;
             }, step => Dialog.Wait(waiting, step.Text, 100.0 * step.Done / Math.Max(1, step.Total)), line => _log.AppendLine(line));
             if (changed) (title, text) = (done, doneText);
@@ -373,7 +374,8 @@ public sealed partial class MainViewModel : ObservableObject
         "game-running" => "The game is running. Close it, then try again.",
         "tool-missing" => "A program that ACROL needs is missing. See Setup.",
         "game-not-found" => "The game was not found. See Setup.",
-        "access-denied" => "Windows does not let ACROL write there. Close the app, right-click it and choose \"Run as administrator\".\n\n" + e.Message,
+        "permission-refused" => "Windows was not given permission, so nothing was changed. Try again whenever you like.",
+        "access-denied" => "Windows does not let ACROL write there.\n\n" + e.Message,
         _ => e.Message
     };
 

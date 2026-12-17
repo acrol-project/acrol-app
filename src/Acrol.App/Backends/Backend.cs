@@ -26,6 +26,9 @@ public sealed class Backend(string program) : IBackend
     private const int Protocol = 1;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    /// <summary>Runs the program with these arguments as administrator, after Windows asked the player. Returns whether that was allowed.</summary>
+    public Func<string, IReadOnlyList<string>, Task<bool>> AskWindows { get; init; } = RunAsAdministrator;
+
     public string Name => Path.GetFileNameWithoutExtension(program);
 
     /// <summary>Every "acrol-something" program in the folder, apart from this one.</summary>
@@ -52,17 +55,37 @@ public sealed class Backend(string program) : IBackend
     public async Task<bool> Run(string command, IReadOnlyDictionary<string, string> options, Func<Question, Task<bool>> ask, Action<Step> progress, Action<string> log)
     {
         bool? done = null;
+        bool refused = false;
         await Talk(command, options, async (message, answer) =>
         {
             switch (Text(message, "type"))
             {
                 case "log": log(Text(message, "text")); break;
                 case "progress": progress(message.Deserialize<Step>(Json)!); break;
-                case "question": await answer.WriteLineAsync(await ask(message.Deserialize<Question>(Json)!) ? "yes" : "no"); break;
+                case "question":
+                    Question question = message.Deserialize<Question>(Json)!;
+                    bool go = await ask(question);
+                    if (go && question.NeedsPermission) refused = !(go = await AskWindows(program, question.Permission!));
+                    await answer.WriteLineAsync(go ? "yes" : "no");
+                    break;
                 case "result": done = message.GetProperty("done").GetBoolean(); break;
             }
         });
-        return done ?? throw Silent();
+        return refused ? throw new BackendException("Windows did not give permission.", "permission-refused") : done ?? throw Silent();
+    }
+
+    /// <summary>The app asks, not the backend: Windows shows the question on top only for the program in front.</summary>
+    private static async Task<bool> RunAsAdministrator(string program, IReadOnlyList<string> arguments)
+    {
+        var start = new ProcessStartInfo(program) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
+        foreach (string argument in arguments) start.ArgumentList.Add(argument);
+        try
+        {
+            using Process? process = await Task.Run(() => Process.Start(start));
+            if (process != null) await process.WaitForExitAsync();
+            return true;        // whether it helped, the backend finds out itself
+        }
+        catch (Win32Exception) { return false; }
     }
 
     private static string Text(JsonElement message, string name) => message.TryGetProperty(name, out JsonElement v) ? v.GetString() ?? "" : "";

@@ -207,7 +207,12 @@
           <TextBlock DockPanel.Dock="Top" Classes="title" Text="{Binding Dialog.Title}" TextWrapping="Wrap" Margin="0,0,0,12" />
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,20,0,0" IsVisible="{Binding !Dialog.IsWaiting}">
             <Button Name="NoButton" Content="{Binding Dialog.No}" Command="{Binding Dialog.RefuseCommand}" IsVisible="{Binding Dialog.No, Converter={x:Static ObjectConverters.IsNotNull}}" IsCancel="True" />
-            <Button Name="YesButton" Classes="accent" Content="{Binding Dialog.Yes}" Command="{Binding Dialog.AcceptCommand}" />
+            <Button Name="YesButton" Classes="accent" Command="{Binding Dialog.AcceptCommand}" AutomationProperties.Name="{Binding Dialog.Yes}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Width="14" Height="14" Data="M8,0 L15,2.5 V7 C15,11.5 12,14.5 8,16 C4,14.5 1,11.5 1,7 V2.5 Z" IsVisible="{Binding Dialog.NeedsPermission}" />
+                <TextBlock Text="{Binding Dialog.Yes}" />
+              </StackPanel>
+            </Button>
           </StackPanel>
           <ScrollViewer>
             <StackPanel Spacing="12" MinWidth="380">

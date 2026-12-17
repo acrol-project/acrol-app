@@ -12,6 +12,9 @@ internal sealed class FakeBackend(string stations) : IBackend
     public bool LoaderFound { get; set; } = true;
     public string? Error { get; set; }
     public SetupProblem? Problem { get; set; }
+
+    /// <summary>What Windows says when the game's folder is protected. Null when it is not.</summary>
+    public bool? WindowsAllows { get; set; }
     public BackendException? Failure { get; set; }
     public List<GameInfo> GameList { get; set; } = [new("fake", "Fake Game", @"C:\Game")];
 
@@ -58,7 +61,8 @@ internal sealed class FakeBackend(string stations) : IBackend
         log("Started.");
         progress(new Step(0, 2, "Preparing"));
         if (Failure != null) throw Failure;
-        if (!await ask(new Question([new PlannedChange(@"C:\Game\mods\stations", "your stations")], ["Something to know."]))) return false;
+        if (!await ask(new Question([new PlannedChange(@"C:\Game\mods\stations", "your stations")], ["Something to know."], WindowsAllows == null ? null : ["permit"]))) return false;
+        if (WindowsAllows == false) throw new BackendException("No.", "permission-refused");
         progress(new Step(1, 2, "Copying"));
         await WhileChanging();
         List<StationStatus> rows = [.. (await Status(options)).Stations];

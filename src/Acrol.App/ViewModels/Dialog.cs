@@ -18,6 +18,9 @@ public sealed partial class Dialog : ObservableObject
     [ObservableProperty] private IReadOnlyList<string> _warnings = [];
     [ObservableProperty] private bool _isWaiting;
 
+    /// <summary>Whether Windows asks for an administrator after a yes. The button then has the usual shield.</summary>
+    [ObservableProperty] private bool _needsPermission;
+
     /// <summary>Stops what is being waited for, when that is possible.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanStop))]
@@ -30,8 +33,9 @@ public sealed partial class Dialog : ObservableObject
 
     /// <summary>Shows something and waits for an answer.</summary>
     /// <param name="no">Null when there is nothing to choose.</param>
-    public async Task<bool> Ask(string title, string text, string yes, string? no = "Cancel", IReadOnlyList<PlannedChange>? changes = null, IReadOnlyList<string>? warnings = null)
+    public async Task<bool> Ask(string title, string text, string yes, string? no = "Cancel", IReadOnlyList<PlannedChange>? changes = null, IReadOnlyList<string>? warnings = null, bool needsPermission = false)
     {
+        NeedsPermission = needsPermission;
         (Title, Text, Yes, No, Changes, Warnings, IsWaiting, Stop) = (title, text, yes, no, changes ?? [], warnings ?? [], false, null);
         _answer = new TaskCompletionSource<bool>();
         IsOpen = true;

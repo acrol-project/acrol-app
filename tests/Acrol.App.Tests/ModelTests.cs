@@ -156,6 +156,25 @@ public sealed class ModelTests : IDisposable
     }
 
     [Fact]
+    public async Task A_protected_game_is_explained_before_windows_asks()
+    {
+        Packs.Write(Stations, "one", "One");
+        MainViewModel model = await Start();
+        _backend.WindowsAllows = false;
+        Task update = model.UpdateCommand.ExecuteAsync(null);
+        for (int i = 0; i < 500 && !(model.Dialog.IsOpen && !model.Dialog.IsWaiting); i++) await Task.Delay(10);
+        Assert.True(model.Dialog.NeedsPermission);
+        Assert.Contains("Windows protects the folder of Fake Game", model.Dialog.Text);
+        await Answer(model, "Update Fake Game?", yes: true);
+        for (int i = 0; i < 500 && model.Dialog.IsWaiting; i++) await Task.Delay(10);
+        Assert.False(model.Dialog.NeedsPermission);
+        Assert.Contains("nothing was changed", model.Dialog.Text);
+        await Answer(model, "did not work", yes: true);
+        await update;
+        Assert.Empty(_backend.InGame);
+    }
+
+    [Fact]
     public async Task A_pack_that_cannot_be_used_blocks_the_update_and_can_be_removed()
     {
         Packs.Write(Stations, "one", "One");

@@ -30,7 +30,11 @@ public sealed record PlannedChange(string Path, string Text)
     public string Title => Text.Length == 0 ? "" : char.ToUpperInvariant(Text[0]) + Text[1..];
 }
 
-public sealed record Question(IReadOnlyList<PlannedChange> Changes, IReadOnlyList<string> Warnings);
+/// <param name="Permission">Null, or the arguments to start the backend with as administrator once the player agreed.</param>
+public sealed record Question(IReadOnlyList<PlannedChange> Changes, IReadOnlyList<string> Warnings, IReadOnlyList<string>? Permission = null)
+{
+    public bool NeedsPermission => Permission is { Count: > 0 };
+}
 
 public sealed record Step(int Done, int Total, string Text);
 
