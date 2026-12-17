@@ -1,6 +1,6 @@
 # ACROL app
 
-The window for [ACROL](https://github.com/acrol-project), Arkan's Custom Radio Open Loader: add custom radio stations to your game, and make your own, without typing commands.
+The window for [ACROL](https://github.com/acrol-project), Arkan's Custom Radio Open Loader: add custom radio stations to GTA V Enhanced and GTA V Legacy, and make your own, without typing commands.
 
 > **Story Mode only.** Never start GTA Online with mods installed. The app never starts the game for you.
 
@@ -8,13 +8,13 @@ The window for [ACROL](https://github.com/acrol-project), Arkan's Custom Radio O
 
 ## What it does
 
-- Shows your stations and whether they are in the game.
+- Shows your stations and whether they are in the game. If you have both editions, you switch between them in the app.
 - Adds a station when you drop its `.radiopack` file on the window.
 - Updates the game, or takes ACROL out of it, after showing every change and asking.
 - Checks what the game needs, and where to get it.
 - Makes stations from your own songs, in the station maker.
 
-It never changes the game's original files, and it never connects to the internet by itself.
+It never changes the game's original files, and it never connects to the internet by itself. Start it normally, not as administrator: if Windows protects the game folder, it asks you once for each game.
 
 ## The station maker
 

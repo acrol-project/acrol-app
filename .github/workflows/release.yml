@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version, such as 0.2.0. It needs a file in docs/release-notes.
+        description: Version, such as 0.3.0. It needs a file in docs/release-notes.
         required: true
       draft:
         description: Make a draft release. Otherwise this only tries the build and keeps nothing.
@@ -19,8 +19,8 @@ permissions:
 
 env:
   # What goes into the download besides this repository.
-  CORE_COMMIT: 7278d48a38a01fee003d5072d7b455901626037e
-  GTA5_COMMIT: 8259ae8d78e7302e6370afbe73d6d31113781e22
+  CORE_COMMIT: 3319c462c46464e889477e3595a4b3f36147b56e
+  GTA5_COMMIT: 6965905eb54c965e98fcbf113bd1b75b14569333
   VERSION: ${{ inputs.version }}
 
 jobs:
