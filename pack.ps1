@@ -8,14 +8,31 @@ param(
 $ErrorActionPreference = 'Stop'
 $out = Join-Path $PSScriptRoot 'artifacts\release'
 $files = Join-Path $out 'ACROL'
+$app = Join-Path $files 'app'
+
+# Moves a program out of the folder app, away from its code. A .NET program file has the path of its code written in it,
+# followed by about 1000 empty bytes for a longer one: https://github.com/dotnet/runtime/blob/main/docs/design/features/apphost.md
+function Move-Program([string] $Name, [string] $Destination, [string] $CodePath) {
+    $source = Join-Path $app "$Name.exe"
+    $bytes = [IO.File]::ReadAllBytes($source)
+    $latin = [Text.Encoding]::GetEncoding(28591)        # one character for each byte
+    $old = "$Name.dll".PadRight($CodePath.Length + 1, [char]0)
+    $text = $latin.GetString($bytes)
+    $at = $text.IndexOf($old, [StringComparison]::Ordinal)
+    if ($at -lt 0 -or $text.IndexOf($old, $at + 1, [StringComparison]::Ordinal) -ge 0) { throw "The path in $Name.exe was not found." }
+    $latin.GetBytes($CodePath).CopyTo($bytes, $at)
+    New-Item -ItemType Directory (Split-Path $Destination) -Force | Out-Null
+    [IO.File]::WriteAllBytes($Destination, $bytes)
+    Remove-Item $source
+}
 
 if ($Step -ne 'Zip') {
     if (Test-Path $out) { Remove-Item $out -Recurse -Force }
-    New-Item -ItemType Directory $files | Out-Null
+    New-Item -ItemType Directory $app | Out-Null
 
     # All three share one copy of the runtime. No debug files, and no folder names of the machine that builds.
     foreach ($project in '..\acrol-core\src\Acrol.Cli', '..\acrol-gta5-enhanced\src\Acrol.Gta5.Cli', 'src\Acrol.App') {
-        & dotnet publish (Join-Path $PSScriptRoot $project) -c Release -r win-x64 --self-contained -o $files "-p:Version=$Version" "-p:InformationalVersion=$Version" -p:Product=ACROL `
+        & dotnet publish (Join-Path $PSScriptRoot $project) -c Release -r win-x64 --self-contained -o $app "-p:Version=$Version" "-p:InformationalVersion=$Version" -p:Product=ACROL `
             -p:DebugType=none -p:ContinuousIntegrationBuild=true -p:IncludeSourceRevisionInInformationalVersion=false | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "$project was not built." }
     }
@@ -38,7 +55,7 @@ if ($Step -ne 'Zip') {
     $packages = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $HOME '.nuget\packages' }
     $licences = Join-Path $files 'licenses'
     Copy-Item (Join-Path $PSScriptRoot 'licenses') $licences -Recurse
-    $found = foreach ($deps in Get-ChildItem $files -Filter *.deps.json) {
+    $found = foreach ($deps in Get-ChildItem $app -Filter *.deps.json) {
         $json = Get-Content $deps.FullName -Raw | ConvertFrom-Json
         # Only parts that bring files along: some packages are empty on Windows.
         $target = $json.targets.PSObject.Properties | Where-Object Name -like '*/win-x64' | Select-Object -First 1
@@ -55,20 +72,30 @@ if ($Step -ne 'Zip') {
         }
         if (-not (Test-Path (Join-Path $licences "$title.txt"))) { throw "The licence text of $part is missing." }
     }
-    Copy-Item (Join-Path $PSScriptRoot 'LICENSE') (Join-Path $files 'LICENSE.txt')
-    Copy-Item (Join-Path $PSScriptRoot 'THIRD_PARTY_NOTICES.md') $files
+    Copy-Item (Join-Path $PSScriptRoot 'LICENSE') (Join-Path $licences 'ACROL.txt')
+    Copy-Item (Join-Path $PSScriptRoot 'THIRD_PARTY_NOTICES.md') (Join-Path $licences '_Parts made by others.txt')
+
+    # What a player sees: ACROL.exe, README.txt, and three folders. acrol-gta5.exe stays in app, where the others look for it.
+    Move-Program 'acrol-app' (Join-Path $files 'ACROL.exe') 'app\acrol-app.dll'
+    Move-Program 'acrol' (Join-Path $files 'commands\acrol.exe') '..\app\acrol.dll'
     @"
 ACROL $Version, for GTA V Enhanced
 
 STORY MODE ONLY. Never start GTA Online with mods installed.
 
-To start, double-click acrol-app.exe. Keep all files of this folder together.
+To start, double-click ACROL.exe. It needs the folder app next to it, so move the
+whole folder if you want it elsewhere, or make a shortcut to ACROL.exe.
 
 Install guide:
 https://github.com/acrol-project/acrol-gta5-enhanced/blob/main/docs/install.md
 
-ACROL is free and open source, under the MIT licence (LICENSE.txt). Parts made by
-others have their own licences: see THIRD_PARTY_NOTICES.md and the folder licenses.
+  ACROL.exe   the program
+  app         its parts; nothing in there to open or change
+  commands    for using ACROL from PowerShell instead; not needed otherwise
+  licenses    the licences of ACROL and of the parts made by others
+
+ACROL is free and open source, under the MIT licence. Parts made by others have
+their own licences. All of them are in the folder licenses.
 Two files of the .NET runtime, coreclr.dll and Microsoft.DiaSymReader.Native.amd64.dll,
 come under Microsoft's terms, which you accept by using this download:
 https://dotnet.microsoft.com/dotnet_library_license.htm

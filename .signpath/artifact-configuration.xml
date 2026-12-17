@@ -5,14 +5,14 @@
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <pe-file path="acrol-app.exe" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
-    <pe-file path="acrol-app.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
-    <pe-file path="acrol.exe" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
-    <pe-file path="acrol.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
-    <pe-file path="acrol-gta5.exe" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
-    <pe-file path="acrol-gta5.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
-    <pe-file path="Acrol.Core.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
-    <pe-file path="Acrol.Authoring.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
-    <pe-file path="Acrol.Gta5.Formats.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="ACROL.exe" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="app/acrol-app.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="commands/acrol.exe" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="app/acrol.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="app/acrol-gta5.exe" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="app/acrol-gta5.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="app/Acrol.Core.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="app/Acrol.Authoring.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
+    <pe-file path="app/Acrol.Gta5.Formats.dll" product-name="ACROL" product-version="${version}"><authenticode-sign /></pe-file>
   </zip-file>
 </artifact-configuration>

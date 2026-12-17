@@ -18,7 +18,7 @@ Every dependency is checked for compatibility with the MIT licence before it is 
 | .NET runtime, with its program launcher | 10.0 | MIT, Copyright (c) .NET Foundation and Contributors, except for the two files below. Further notices in its `THIRD-PARTY-NOTICES.TXT` | Running the programs |
 | `coreclr.dll` and `Microsoft.DiaSymReader.Native.amd64.dll` of the .NET runtime | 10.0 | [.NET Library License](https://dotnet.microsoft.com/dotnet_library_license.htm) by Microsoft. They may be shared as part of a program, not by themselves | Running the programs |
 
-The full texts are in the folder `licenses` of every download. `pack.ps1` stops when one is missing.
+The full texts are in the folder `licenses` of every download, next to this list. `pack.ps1` stops when one is missing.
 
 ## Build and test only (not shipped)
 

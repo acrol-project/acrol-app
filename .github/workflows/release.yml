@@ -76,7 +76,7 @@ jobs:
             version: ${{ toJSON(env.VERSION) }}
       - if: steps.unsigned.outputs.artifact-id != ''
         run: |
-          $bad = Get-ChildItem artifacts/release/ACROL/acrol* -Include *.exe, *.dll | Get-AuthenticodeSignature | Where-Object Status -ne 'Valid'
+          $bad = Get-ChildItem artifacts/release/ACROL -Recurse -Include acrol*.exe, acrol*.dll | Get-AuthenticodeSignature | Where-Object Status -ne 'Valid'
           if ($bad) { $bad | Format-List Path, StatusMessage; throw 'Not every program is signed.' }
 
       - run: ./pack.ps1 -Version $env:VERSION -Step Zip
