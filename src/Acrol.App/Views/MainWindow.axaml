@@ -92,7 +92,7 @@
                 </StackPanel>
                 <Panel Margin="0,8,0,0">
                   <Rectangle Stroke="{DynamicResource Quiet}" StrokeThickness="1" StrokeDashArray="4,4" RadiusX="6" RadiusY="6" />
-                  <TextBlock Classes="quiet" Text="Drop .radiopack files here to add them" HorizontalAlignment="Center" Margin="12" />
+                  <TextBlock Classes="quiet" Text="{x:Static vm:MainViewModel.DropText}" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="12" />
                 </Panel>
               </StackPanel>
             </ScrollViewer>

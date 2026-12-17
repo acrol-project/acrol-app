@@ -19,6 +19,8 @@ public sealed partial class MainViewModel : ObservableObject
     private GameRow? _game;
     private Dictionary<string, (DateTime Changed, PackInfo? Pack)> _packs = [];
     private bool _started;
+    private Task? _reading;
+    private bool _readAgain;
 
     /// <param name="projects">Where stations being made are kept.</param>
     public MainViewModel(IReadOnlyList<IBackend> backends, AppSettings settings, IPlatform platform, string projects)
@@ -50,9 +52,12 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Set while the game is being changed. The window must not close then.</summary>
     [ObservableProperty] private bool _isChangingGame;
 
+    /// <summary>Set from the player's request to change the game until that is over. Looking at the game does not count.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     private bool _isBusy;
+
+    public bool IsReading => _reading is { IsCompleted: false };
 
     public bool IsIdle => !IsBusy;
     public bool OnStations => Page == Page.Stations;
@@ -101,6 +106,9 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Windows lets no ordinary program, such as Explorer, drop files on one that runs as administrator.</summary>
+    public static string DropText => Environment.IsPrivilegedProcess ? "Windows does not allow dropping files here while ACROL runs as administrator. Use \"Add station\", or start ACROL normally." : "Drop .radiopack files here to add them";
+
     public static string VersionText => "ACROL app " + typeof(MainViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
     public string Log => _log.ToString();
     public bool HasLog => _log.Length > 0;
@@ -121,12 +129,29 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>Reads the state of the game and the stations folder again.</summary>
     [RelayCommand]
-    public async Task Refresh()
+    public Task Refresh()
     {
-        if (IsBusy) return;
-        IsBusy = true;
-        try { await Read(); }
-        finally { IsBusy = false; }
+        if (IsBusy) return Task.CompletedTask;      // it is read again afterwards
+        _readAgain = true;
+        return IsReading ? _reading! : _reading = ReadUntilCurrent();
+    }
+
+    private async Task ReadUntilCurrent()
+    {
+        while (_readAgain)
+        {
+            _readAgain = false;
+            await Read();
+        }
+    }
+
+    /// <summary>
+    /// The window reads the game's state whenever it gets the focus, so also right after the player picked or dropped
+    /// something. What the player does has to wait for that, never to be skipped.
+    /// </summary>
+    private async Task WaitForReading()
+    {
+        while (IsReading) await _reading!;
     }
 
     private async Task Read()
@@ -140,7 +165,9 @@ public sealed partial class MainViewModel : ObservableObject
         {
             await ReadGames();
             StatusReport report = await _game!.Backend.Status(Options(_game));
-            _packs = await Task.Run(() => ReadPacks(report));
+            Dictionary<string, (DateTime, PackInfo?)> packs = await Task.Run(() => ReadPacks(report));
+            if (_readAgain) return;     // something changed meanwhile, perhaps the game: what was read is out of date
+            _packs = packs;
             Stations = [.. report.BrokenPacks.Select(p => new StationRow(p, Remove)), .. report.Stations.Select(s => new StationRow(s, s.File == null ? null : _packs[s.File].Pack, Remove))];
             Report = report;
             Checks = report.Checks.Select(Row).ToList();
@@ -148,6 +175,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         catch (BackendException e)
         {
+            if (_readAgain) return;
             (Report, Stations, Checks, Failure) = (null, [], [], e.Message);
         }
         if (!_started && Report != null)
@@ -178,7 +206,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async Task ChooseFolder(GameRow game)
     {
-        if (IsBusy || await _platform.PickFolder($"Choose the folder of {game.Name}") is not { } folder) return;
+        if (await _platform.PickFolder($"Choose the folder of {game.Name}") is not { } folder) return;
         _settings.For(game.Key)["--game"] = folder;
         await Use(game);
     }
@@ -231,17 +259,20 @@ public sealed partial class MainViewModel : ObservableObject
         else await Add(files);
     }
 
-    private async Task AddBuilt(string file)
-    {
-        if (Report == null) await Dialog.Tell("The station was not added", "The app could not find out where your stations are. The Stations page says why. The finished file stays where it is.");
-        else await Add([file], replace: true);
-    }
+    private Task AddBuilt(string file) => Add([file], replace: true);
 
     /// <summary>Puts packs into the stations folder. The game stays as it is until it is updated.</summary>
     /// <param name="replace">Whether an earlier version is replaced without a question.</param>
     public async Task Add(IReadOnlyList<string> files, bool replace = false)
     {
-        if (Report == null || IsBusy || Dialog.IsOpen) return;
+        if (files.Count == 0) return;
+        await WaitForReading();
+        if (IsBusy || Dialog.IsOpen) return;
+        if (Report == null)
+        {
+            await Dialog.Tell(files.Count == 1 ? "The station was not added" : "The stations were not added", "The app could not find out where your stations are. The Stations page says why. Your files stay where they are.");
+            return;
+        }
         foreach (string file in files)
         {
             string name = Path.GetFileName(file);
@@ -259,11 +290,12 @@ public sealed partial class MainViewModel : ObservableObject
             await Refresh();
             if (Report == null) return;
         }
-        if (files.Count > 0) GoTo(Page.Stations);
+        GoTo(Page.Stations);
     }
 
     private async Task Remove(StationRow row)
     {
+        await WaitForReading();
         if (IsBusy || Dialog.IsOpen) return;
         string after = row.State is "new" or "broken" ? "" : " It stays in the game until you update the game.";
         if (!await Dialog.Ask($"Remove {row.Name}?", "Its file goes to the Recycle Bin." + after, "Remove")) return;
@@ -282,6 +314,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async Task Change(string command, string waiting, string question, string yes, string done, string doneText)
     {
+        await WaitForReading();
         if (IsBusy || Dialog.IsOpen || _game == null) return;
         IsBusy = true;
         _log.Clear();

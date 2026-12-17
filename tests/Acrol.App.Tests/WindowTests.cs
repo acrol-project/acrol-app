@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -71,7 +72,7 @@ public sealed class WindowTests : IDisposable
             window.DataContext = model;
             window.Show();
             window.Activate();
-            await Until(() => model.Report != null && model.IsIdle);
+            await Until(() => model.Report != null && !model.IsReading);
             Assert.Equal(Page.Setup, model.Page);
             Picture(window, "setup");
             Click(window, "SettingsTab");
@@ -88,7 +89,7 @@ public sealed class WindowTests : IDisposable
             await Until(() => model.Dialog.IsOpen && !model.Dialog.IsWaiting);
             Picture(window, "question");
             Click(window, "NoButton");
-            await Until(() => model.IsIdle && !model.Dialog.IsOpen);
+            await Until(() => model.IsIdle && !model.IsReading && !model.Dialog.IsOpen);
             Assert.Equal(2, backend.InGame.Count);
 
             var copied = new TaskCompletionSource();
@@ -116,6 +117,46 @@ public sealed class WindowTests : IDisposable
         }, CancellationToken.None);
     }
 
+    /// <summary>Coming back from Explorer or the file panel also makes the window look at the game, at the same moment.</summary>
+    [Fact]
+    public async Task Stations_can_be_dropped_and_picked_while_the_game_is_looked_at()
+    {
+        using HeadlessUnitTestSession session = HeadlessUnitTestSession.StartNew(typeof(HeadlessApp));
+        await session.Dispatch(async () =>
+        {
+            string downloads = Path.Combine(_root, "downloads");
+            var backend = new FakeBackend(Stations) { Delay = TimeSpan.FromMilliseconds(300) };
+            var platform = new FakePlatform();
+            var window = new MainWindow();
+            var model = new MainViewModel([backend], AppSettings.Load(Path.Combine(_root, "app.json")), platform, Path.Combine(_root, "projects"));
+            window.DataContext = model;
+            window.Show();
+            window.Activate();
+            await Until(() => model.Report != null && !model.IsReading);
+            model.Page = Page.Stations;
+
+            using var files = new DataTransfer();
+            files.Add(DataTransferItem.CreateFile(await window.StorageProvider.TryGetFileFromPathAsync(new Uri(Packs.Write(downloads, "one", "One FM")))));
+            Task look = model.Refresh();
+            var middle = new Point(window.Bounds.Width / 2, window.Bounds.Height / 2);
+            window.DragDrop(middle, RawDragEventType.DragEnter, files, DragDropEffects.Copy);
+            window.DragDrop(middle, RawDragEventType.DragOver, files, DragDropEffects.Copy);
+            Assert.True(model.IsReading);
+            window.DragDrop(middle, RawDragEventType.Drop, files, DragDropEffects.Copy);
+            await Until(() => model.Stations.Count == 1);
+            await look;
+
+            platform.Packs.Add(Packs.Write(downloads, "two", "Two FM"));
+            await Until(() => !model.IsReading);
+            look = model.Refresh();
+            Click(window, "AddButton");
+            await Until(() => model.Stations.Count == 2);
+            await look;
+            window.Close();
+            return true;
+        }, CancellationToken.None);
+    }
+
     [FfmpegFact]
     public async Task A_station_is_made_with_the_mouse()
     {
@@ -130,7 +171,7 @@ public sealed class WindowTests : IDisposable
             window.DataContext = model;
             window.Show();
             window.Activate();
-            await Until(() => model.Report != null && model.IsIdle && model.Maker.CanWork);
+            await Until(() => model.Report != null && !model.IsReading && model.Maker.CanWork);
             Click(window, "MakerTab");
             Picture(window, "maker-list");
 
@@ -200,7 +241,7 @@ public sealed class WindowTests : IDisposable
             window.DataContext = model;
             window.Show();
             window.Activate();
-            await Until(() => model.Report != null && model.IsIdle && model.Maker.CanWork);
+            await Until(() => model.Report != null && !model.IsReading && model.Maker.CanWork);
             await model.Drop([folder]);
             StationEditor station = model.Maker.Station!;
             await Until(() => station.Lists.SelectMany(l => l.Rows).All(r => r.LengthText != ""));

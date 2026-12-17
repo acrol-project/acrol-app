@@ -115,6 +115,46 @@ public sealed class ModelTests : IDisposable
         Assert.Empty(Directory.GetFiles(Stations, "*.partial"));
     }
 
+    /// <summary>The window looks at the game again whenever it gets the focus back, also from the panel that picks files.</summary>
+    [Fact]
+    public async Task What_the_player_does_is_not_lost_while_the_game_is_looked_at()
+    {
+        MainViewModel model = await Start();
+        _backend.Delay = TimeSpan.FromMilliseconds(300);
+
+        _platform.Packs.Add(Packs.Write(Downloads, "one", "One FM"));
+        Task look = model.Refresh();
+        await model.AddStationCommand.ExecuteAsync(null);
+        Assert.Equal("One FM", Assert.Single(model.Stations).Name);
+        await look;
+
+        look = model.Refresh();
+        await model.Drop([Packs.Write(Downloads, "two", "Two FM")]);
+        Assert.Equal(2, model.Stations.Count);
+        await look;
+
+        look = model.Refresh();
+        _platform.Choice = @"D:\Other";
+        await model.Checks[0].ChooseCommand.ExecuteAsync(null);
+        Assert.Equal(@"D:\Other", _backend.LastOptions["--game"]);
+        await look;
+
+        look = model.Refresh();
+        Task remove = model.Stations[0].RemoveCommand.ExecuteAsync(null);
+        await Answer(model, "Remove", yes: true);
+        await remove;
+        Assert.Single(model.Stations);
+        await look;
+
+        look = model.Refresh();
+        Task update = model.UpdateCommand.ExecuteAsync(null);
+        await Answer(model, "Update Fake Game?", yes: true);
+        await Answer(model, "up to date", yes: true);
+        await update;
+        Assert.Single(_backend.InGame);
+        await look;
+    }
+
     [Fact]
     public async Task A_pack_that_cannot_be_used_blocks_the_update_and_can_be_removed()
     {

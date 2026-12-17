@@ -25,8 +25,12 @@ internal sealed class FakeBackend(string stations) : IBackend
 
     public Task<IReadOnlyList<GameInfo>> Games() => Task.FromResult<IReadOnlyList<GameInfo>>(GameList);
 
-    public Task<StatusReport> Status(IReadOnlyDictionary<string, string> options)
+    /// <summary>How long the backend takes to look at the game.</summary>
+    public TimeSpan Delay { get; set; }
+
+    public async Task<StatusReport> Status(IReadOnlyDictionary<string, string> options)
     {
+        await Task.Delay(Delay);
         LastOptions = new(options);
         if (Error != null) throw new BackendException(Error);
         Dictionary<string, string> inGame = In(options["--edition"]);
@@ -38,14 +42,14 @@ internal sealed class FakeBackend(string stations) : IBackend
             else rows.Add(new StationStatus(p.Id, p.Name, inGame.ContainsKey(p.Id) ? "current" : "new", null, file));
         }
         rows.AddRange(inGame.Where(g => rows.All(r => r.Id != g.Key)).Select(g => new StationStatus(g.Key, g.Value, "removed", 1, null)).ToList());
-        return Task.FromResult(new StatusReport(1, GameList.Single(g => g.Id == options["--edition"]).Name, "Story Mode only.", GameFound ? @"C:\Game" : null, stations, inGame.Count > 0,
+        return new StatusReport(1, GameList.Single(g => g.Id == options["--edition"]).Name, "Story Mode only.", GameFound ? @"C:\Game" : null, stations, inGame.Count > 0,
             Problem != null || rows.Any(r => r.State != "current"), rows, broken,
             [
                 new SetupCheck("game", "The game", GameFound, true, "Where the game is.", new SetupOption("--game", "Choose folder", null), []),
                 new SetupCheck("loader", "Loader", LoaderFound, false, "Makes the game load mods.", null, [new SetupLink("Download page", "https://example.org/loader")]),
                 new SetupCheck("cheat", "Anti-cheat is off", null, false, "Only you can tell.", null, []),
                 new SetupCheck("tool", "Tool", true, true, "Makes a copy.", new SetupOption("--tool", "Choose tool.exe", "tool.exe", Shared: true), [])
-            ], Problem == null ? [] : [Problem]));
+            ], Problem == null ? [] : [Problem]);
     }
 
     public async Task<bool> Run(string command, IReadOnlyDictionary<string, string> options, Func<Question, Task<bool>> ask, Action<Step> progress, Action<string> log)

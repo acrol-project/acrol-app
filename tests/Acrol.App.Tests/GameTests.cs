@@ -30,7 +30,7 @@ public sealed class GameTests : IDisposable
     private static async Task Switch(MainViewModel model, string name)
     {
         model.Game = model.Games.Single(g => g.Name == name);
-        for (int i = 0; i < 500 && (model.IsBusy || model.GameName != name); i++) await Task.Delay(10);
+        for (int i = 0; i < 500 && (model.IsReading || model.GameName != name); i++) await Task.Delay(10);
         Assert.Equal(name, model.GameName);
     }
 
