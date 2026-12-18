@@ -16,7 +16,7 @@ public sealed partial class MainWindow : Window
             List<string> files = (e.DataTransfer.TryGetFiles() ?? []).Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
             if (files.Count > 0 && Model is { } model) await model.Drop(files);
         });
-        // The player may have changed something in between: installed OpenRPF, or put a file in the folder.
+        // The player may have changed something in between: installed RageOpenV, or put a file in the folder.
         Activated += async (_, _) =>
         {
             if (Model is not { Dialog.IsOpen: false } model) return;
