@@ -24,11 +24,11 @@ public sealed class BackendTests : IDisposable
         StatusReport report = await Script("""
             echo {"protocol":1,"gameName":"G \u00e9","warning":"W","gameFolder":null,"stationsFolder":"%~4","installed":false,"needsSync":true,"new":1,
             """.TrimEnd() + """
-            "stations":[{"id":"a","name":"A","state":"new","place":null,"file":"f"}],"brokenPacks":[],"checks":[{"code":"c","title":"T","ok":null,"blocksSync":true,"message":"M","choose":null,"links":[{"text":"t","url":"u"}]}],"problems":[]}
+            "stations":[{"id":"a","name":"A","state":"new","place":null,"file":"f"}],"brokenPacks":[],"checks":[{"code":"c","title":"T","ok":null,"blocksSync":true,"message":"M","choose":null,"links":[{"text":"t","url":"u"}]},{"code":"d","title":"T","ok":false,"blocksSync":false,"message":"M","choose":null,"links":[],"detail":"How."}],"problems":[]}
             """).Status(new Dictionary<string, string> { ["--stations"] = "My stations" });
         Assert.Equal(("G é", null, "My stations"), (report.GameName, report.GameFolder, report.StationsFolder));
         Assert.Equal("new", Assert.Single(report.Stations).State);
-        Assert.Null(Assert.Single(report.Checks).Ok);
+        Assert.Equal([(null, null), (false, "How.")], report.Checks.Select(c => (c.Ok, c.Detail)));       // a backend of before 0.5 sends no detail
     }
 
     [Fact]
