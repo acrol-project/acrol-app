@@ -20,6 +20,7 @@ public static class HeadlessApp
 }
 
 /// <summary>Uses the real window, with the mouse, without a screen. Set ACROL_SCREENSHOTS to a folder to see it.</summary>
+[Collection("Window")]     // one at a time: there is only one application
 public sealed class WindowTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "acrol-app-window-" + Guid.NewGuid().ToString("N"));

@@ -1,0 +1,26 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="using:Acrol.App.Design">
+  <!-- Field: something to fill in, with its name above, and a hint or what is wrong below. -->
+  <ControlTheme x:Key="{x:Type d:Field}" TargetType="d:Field">
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Spacing="4">
+          <TextBlock Text="{TemplateBinding Label}" FontSize="{DynamicResource Font.Small}" Foreground="{DynamicResource Text.Muted}" />
+          <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" />
+          <TextBlock Name="PART_Hint" Text="{TemplateBinding Hint}" FontSize="{DynamicResource Font.Caption}" Foreground="{DynamicResource Text.Muted}" TextWrapping="Wrap"
+                     IsVisible="{TemplateBinding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <StackPanel Name="PART_Error" Orientation="Horizontal" Spacing="4" IsVisible="False">
+            <PathIcon Width="14" Height="14" Data="{DynamicResource Icon.Error}" Foreground="{DynamicResource Bad.Icon}" />
+            <TextBlock Text="{TemplateBinding Error}" FontSize="{DynamicResource Font.Caption}" Foreground="{DynamicResource Bad.Text}" TextWrapping="Wrap" />
+          </StackPanel>
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:error /template/ StackPanel#PART_Error">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^:error /template/ TextBlock#PART_Hint">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

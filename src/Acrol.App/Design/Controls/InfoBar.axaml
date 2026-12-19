@@ -1,0 +1,41 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="using:Acrol.App.Design">
+  <!-- InfoBar: one thing to know on this page, in one line, with at most two buttons as its content. -->
+  <ControlTheme x:Key="{x:Type d:InfoBar}" TargetType="d:InfoBar">
+    <Setter Property="Background" Value="{DynamicResource Accent.Back}" />
+    <Setter Property="Foreground" Value="{DynamicResource Accent.Text}" />
+    <Setter Property="Icon" Value="{DynamicResource Icon.Info}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="{DynamicResource Radius.Card}" Padding="12,8" MinHeight="48">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+            <PathIcon Width="{DynamicResource Size.IconLarge}" Height="{DynamicResource Size.IconLarge}" Data="{TemplateBinding Icon}" Foreground="{TemplateBinding Foreground}" Margin="0,0,12,0" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="{TemplateBinding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <ContentPresenter Grid.Column="2" Content="{TemplateBinding Content}" Margin="12,0,0,0" VerticalAlignment="Center" />
+            <Button Name="PART_Close" Grid.Column="3" Classes="icon small" d:Ui.Icon="{DynamicResource Icon.Close}" d:Ui.Hint="Hide" Margin="8,0,0,0"
+                    Foreground="{TemplateBinding Foreground}" IsVisible="{TemplateBinding CanClose}" />
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:neutral">
+      <Setter Property="Background" Value="{DynamicResource Neutral.Back}" />
+      <Setter Property="Foreground" Value="{DynamicResource Neutral.Text}" />
+      <Setter Property="Icon" Value="{DynamicResource Icon.InfoOutline}" />
+    </Style>
+    <Style Selector="^:good">
+      <Setter Property="Background" Value="{DynamicResource Good.Back}" />
+      <Setter Property="Foreground" Value="{DynamicResource Good.Text}" />
+      <Setter Property="Icon" Value="{DynamicResource Icon.Good}" />
+    </Style>
+    <Style Selector="^:warn">
+      <Setter Property="Background" Value="{DynamicResource Warn.Back}" />
+      <Setter Property="Foreground" Value="{DynamicResource Warn.Text}" />
+      <Setter Property="Icon" Value="{DynamicResource Icon.Warning}" />
+    </Style>
+    <Style Selector="^:bad">
+      <Setter Property="Background" Value="{DynamicResource Bad.Back}" />
+      <Setter Property="Foreground" Value="{DynamicResource Bad.Text}" />
+      <Setter Property="Icon" Value="{DynamicResource Icon.Error}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

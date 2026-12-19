@@ -1,0 +1,178 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Every colour and size of the app has its name here. Views use these names, never a value of their own.
+       docs/design-system.md says what each one is for. -->
+
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <!-- Surfaces, from the back to the front. -->
+      <SolidColorBrush x:Key="Surface.Window" Color="#FAFAF8" />
+      <SolidColorBrush x:Key="Surface.Rail" Color="#F0F0EC" />
+      <SolidColorBrush x:Key="Surface.Card" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Surface.CardHover" Color="#F0F0EC" />
+      <SolidColorBrush x:Key="Surface.CardPressed" Color="#E5E5E0" />
+      <SolidColorBrush x:Key="Surface.Hover" Color="#0F000000" />
+      <SolidColorBrush x:Key="Surface.Pressed" Color="#1A000000" />
+      <SolidColorBrush x:Key="Surface.Selected" Color="#14000000" />
+      <SolidColorBrush x:Key="Surface.Veil" Color="#80000000" />
+      <SolidColorBrush x:Key="Surface.Inverse" Color="#2B2B29" />
+
+      <SolidColorBrush x:Key="Text.Primary" Color="#1B1B1A" />
+      <SolidColorBrush x:Key="Text.Muted" Color="#5C5C58" />
+      <SolidColorBrush x:Key="Text.Disabled" Color="#9A9A95" />
+      <SolidColorBrush x:Key="Text.OnInverse" Color="#F3F3EF" />
+
+      <!-- Soft lines divide; control lines are the edge of something you can type in. -->
+      <SolidColorBrush x:Key="Line.Soft" Color="#1F000000" />
+      <SolidColorBrush x:Key="Line.Control" Color="#86867F" />
+
+      <!-- The accent: the one main action of a screen, what is selected, and "something for you to do".
+           Color.Accent is what the Fluent theme's own controls (tick boxes, sliders) are given. -->
+      <Color x:Key="Color.Accent">#1558C0</Color>
+      <SolidColorBrush x:Key="Accent" Color="#1558C0" />
+      <SolidColorBrush x:Key="Accent.Hover" Color="#124DA9" />
+      <SolidColorBrush x:Key="Accent.Pressed" Color="#0E4291" />
+      <SolidColorBrush x:Key="Accent.Back" Color="#E3EEFC" />
+      <SolidColorBrush x:Key="Accent.Text" Color="#0C447C" />
+      <SolidColorBrush x:Key="Text.OnAccent" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Accent.OnInverse" Color="#9CC4FF" />
+
+      <!-- Status. Always with an icon and a word, never the colour alone. -->
+      <SolidColorBrush x:Key="Good.Back" Color="#E1F5EE" />
+      <SolidColorBrush x:Key="Good.Text" Color="#085041" />
+      <SolidColorBrush x:Key="Good.Icon" Color="#178A65" />
+      <SolidColorBrush x:Key="Warn.Back" Color="#FAEEDA" />
+      <SolidColorBrush x:Key="Warn.Text" Color="#633806" />
+      <SolidColorBrush x:Key="Warn.Icon" Color="#B26A00" />
+      <SolidColorBrush x:Key="Bad.Back" Color="#FCEBEB" />
+      <SolidColorBrush x:Key="Bad.Text" Color="#791F1F" />
+      <SolidColorBrush x:Key="Bad.Icon" Color="#C93A39" />
+      <SolidColorBrush x:Key="Bad.Solid" Color="#C42B2B" />
+      <SolidColorBrush x:Key="Bad.SolidHover" Color="#AD2424" />
+      <SolidColorBrush x:Key="Text.OnBad" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Neutral.Back" Color="#ECECE8" />
+      <SolidColorBrush x:Key="Neutral.Text" Color="#45453F" />
+      <SolidColorBrush x:Key="Neutral.Icon" Color="#6F6F69" />
+
+      <BoxShadows x:Key="Shadow.Raised">0 8 24 0 #29000000</BoxShadows>
+
+      <!-- The Fluent theme's own text boxes and lists, on the same colours. -->
+      <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="TextControlBorderBrush" Color="#86867F" />
+      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#5C5C58" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#5C5C58" />
+      <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#F0F0EC" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#86867F" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#5C5C58" />
+      <SolidColorBrush x:Key="ToolTipBackground" Color="#2B2B29" />
+      <SolidColorBrush x:Key="ToolTipForeground" Color="#F3F3EF" />
+      <SolidColorBrush x:Key="ToolTipBorderBrush" Color="Transparent" />
+    </ResourceDictionary>
+
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="Surface.Window" Color="#1B1B1A" />
+      <SolidColorBrush x:Key="Surface.Rail" Color="#151514" />
+      <SolidColorBrush x:Key="Surface.Card" Color="#262625" />
+      <SolidColorBrush x:Key="Surface.CardHover" Color="#313130" />
+      <SolidColorBrush x:Key="Surface.CardPressed" Color="#3B3B39" />
+      <SolidColorBrush x:Key="Surface.Hover" Color="#14FFFFFF" />
+      <SolidColorBrush x:Key="Surface.Pressed" Color="#1FFFFFFF" />
+      <SolidColorBrush x:Key="Surface.Selected" Color="#1AFFFFFF" />
+      <SolidColorBrush x:Key="Surface.Veil" Color="#A0000000" />
+      <SolidColorBrush x:Key="Surface.Inverse" Color="#EDEDE8" />
+
+      <SolidColorBrush x:Key="Text.Primary" Color="#F3F3EF" />
+      <SolidColorBrush x:Key="Text.Muted" Color="#B0B0AA" />
+      <SolidColorBrush x:Key="Text.Disabled" Color="#74746F" />
+      <SolidColorBrush x:Key="Text.OnInverse" Color="#1B1B1A" />
+
+      <SolidColorBrush x:Key="Line.Soft" Color="#26FFFFFF" />
+      <SolidColorBrush x:Key="Line.Control" Color="#8F8F89" />
+
+      <Color x:Key="Color.Accent">#4C8DF0</Color>
+      <SolidColorBrush x:Key="Accent" Color="#7FB2FF" />
+      <SolidColorBrush x:Key="Accent.Hover" Color="#99C2FF" />
+      <SolidColorBrush x:Key="Accent.Pressed" Color="#6BA1F2" />
+      <SolidColorBrush x:Key="Accent.Back" Color="#12325C" />
+      <SolidColorBrush x:Key="Accent.Text" Color="#B5D4F4" />
+      <SolidColorBrush x:Key="Text.OnAccent" Color="#0B1B33" />
+      <SolidColorBrush x:Key="Accent.OnInverse" Color="#1558C0" />
+
+      <SolidColorBrush x:Key="Good.Back" Color="#085041" />
+      <SolidColorBrush x:Key="Good.Text" Color="#9FE1CB" />
+      <SolidColorBrush x:Key="Good.Icon" Color="#4CC79F" />
+      <SolidColorBrush x:Key="Warn.Back" Color="#633806" />
+      <SolidColorBrush x:Key="Warn.Text" Color="#FAC775" />
+      <SolidColorBrush x:Key="Warn.Icon" Color="#F0B041" />
+      <SolidColorBrush x:Key="Bad.Back" Color="#791F1F" />
+      <SolidColorBrush x:Key="Bad.Text" Color="#F7C1C1" />
+      <SolidColorBrush x:Key="Bad.Icon" Color="#F27C7B" />
+      <SolidColorBrush x:Key="Bad.Solid" Color="#F08A89" />
+      <SolidColorBrush x:Key="Bad.SolidHover" Color="#F5A1A0" />
+      <SolidColorBrush x:Key="Text.OnBad" Color="#2A0B0B" />
+      <SolidColorBrush x:Key="Neutral.Back" Color="#343432" />
+      <SolidColorBrush x:Key="Neutral.Text" Color="#D6D6D0" />
+      <SolidColorBrush x:Key="Neutral.Icon" Color="#A3A39D" />
+
+      <BoxShadows x:Key="Shadow.Raised">0 8 24 0 #66000000</BoxShadows>
+
+      <SolidColorBrush x:Key="TextControlBackground" Color="#262625" />
+      <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#262625" />
+      <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#1B1B1A" />
+      <SolidColorBrush x:Key="TextControlBorderBrush" Color="#8F8F89" />
+      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#B0B0AA" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#B0B0AA" />
+      <SolidColorBrush x:Key="ComboBoxBackground" Color="#262625" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#313130" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#8F8F89" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#B0B0AA" />
+      <SolidColorBrush x:Key="ToolTipBackground" Color="#EDEDE8" />
+      <SolidColorBrush x:Key="ToolTipForeground" Color="#1B1B1A" />
+      <SolidColorBrush x:Key="ToolTipBorderBrush" Color="Transparent" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <!-- Type: six sizes, on the font of Windows. -->
+  <x:Double x:Key="Font.Caption">12</x:Double>
+  <x:Double x:Key="Font.Small">13</x:Double>
+  <x:Double x:Key="Font.Body">14</x:Double>
+  <x:Double x:Key="Font.Subtitle">16</x:Double>
+  <x:Double x:Key="Font.Title">20</x:Double>
+  <x:Double x:Key="Font.Display">28</x:Double>
+
+  <!-- Space between and around things: 4 8 12 16 24 32 48, nothing in between. -->
+  <x:Double x:Key="Space.1">4</x:Double>
+  <x:Double x:Key="Space.2">8</x:Double>
+  <x:Double x:Key="Space.3">12</x:Double>
+  <x:Double x:Key="Space.4">16</x:Double>
+  <x:Double x:Key="Space.5">24</x:Double>
+  <x:Double x:Key="Space.6">32</x:Double>
+  <x:Double x:Key="Space.7">48</x:Double>
+  <Thickness x:Key="Pad.Page">24,16,24,16</Thickness>
+  <Thickness x:Key="Pad.Card">16</Thickness>
+  <Thickness x:Key="Pad.Rail">8,16,8,12</Thickness>
+
+  <!-- Sizes of things you click or type in. -->
+  <x:Double x:Key="Size.Control">32</x:Double>
+  <x:Double x:Key="Size.ControlSmall">28</x:Double>
+  <x:Double x:Key="Size.Icon">16</x:Double>
+  <x:Double x:Key="Size.IconLarge">20</x:Double>
+  <x:Double x:Key="Size.Rail">200</x:Double>
+  <x:Double x:Key="Size.Sections">184</x:Double>
+
+  <CornerRadius x:Key="Radius.Control">4</CornerRadius>
+  <CornerRadius x:Key="Radius.Card">8</CornerRadius>
+  <CornerRadius x:Key="Radius.Dialog">12</CornerRadius>
+  <CornerRadius x:Key="Radius.Pill">100</CornerRadius>
+
+  <!-- What the Fluent theme's own controls take from here, so that they match. -->
+  <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
+  <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
+  <x:Double x:Key="TextControlThemeMinHeight">32</x:Double>
+  <x:Double x:Key="ComboBoxMinHeight">32</x:Double>
+  <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
+  <x:Double x:Key="ToolTipContentThemeFontSize">12</x:Double>
+  <x:Double x:Key="ProgressBarThemeMinHeight">4</x:Double>
+</ResourceDictionary>

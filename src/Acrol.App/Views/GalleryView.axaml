@@ -1,0 +1,212 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="using:Acrol.App.Design"
+             x:Class="Acrol.App.Views.GalleryView">
+  <!-- The living reference of the design system: what docs/design-system.md describes, drawn. -->
+  <StackPanel Margin="24" Spacing="24">
+    <TextBlock Classes="display" Text="ACROL design system" />
+
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="24">
+      <StackPanel Spacing="24">
+
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="heading" Text="Text" />
+            <TextBlock Classes="display" Text="Display 28" />
+            <TextBlock Classes="title" Text="Title 20: the name of a page" />
+            <TextBlock Classes="subtitle" Text="Subtitle 16: the name of a part" />
+            <TextBlock Text="Body 14: what things are called and what you typed" />
+            <TextBlock Classes="strong" Text="Strong: the name of a row" />
+            <TextBlock Classes="muted" Text="Muted 13: details next to a name" />
+            <TextBlock Classes="caption" Text="Caption 12: the smallest, for hints" />
+            <TextBlock Classes="num" Text="Numbers line up: 3:41  12:08  0:07" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="heading" Text="Buttons" />
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Classes="primary" d:Ui.Icon="{DynamicResource Icon.Update}" Content="Update game" />
+              <Button d:Ui.Icon="{DynamicResource Icon.Add}" Content="New station" />
+              <Button Content="Cancel" />
+              <Button Classes="subtle" d:Ui.Icon="{DynamicResource Icon.FolderOpen}" Content="Show folder" />
+              <Button Classes="link" d:Ui.Icon="{DynamicResource Icon.OpenOutside}" Content="Download page" />
+            </WrapPanel>
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Classes="danger" d:Ui.Icon="{DynamicResource Icon.Remove}" Content="Remove" />
+              <Button Classes="danger primary" Content="Remove station" />
+              <Button Classes="primary" IsEnabled="False" d:Ui.Icon="{DynamicResource Icon.Build}" Content="Build station" />
+              <Button IsEnabled="False" Content="Not now" />
+            </WrapPanel>
+            <WrapPanel ItemSpacing="4" LineSpacing="8">
+              <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Play}" d:Ui.Hint="Listen" />
+              <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Stop}" d:Ui.Hint="Stop" />
+              <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Edit}" d:Ui.Hint="Edit" />
+              <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Remove}" d:Ui.Hint="Remove" />
+              <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.More}" d:Ui.Hint="More" />
+              <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Refresh}" d:Ui.Hint="Check again" />
+              <Button Classes="icon small" d:Ui.Icon="{DynamicResource Icon.Close}" d:Ui.Hint="Close" />
+              <Button Classes="small" d:Ui.Icon="{DynamicResource Icon.Undo}" Content="Undo" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="heading" Text="Badges" />
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <d:Badge Tone="Good" Text="In the game" />
+              <d:Badge Tone="Info" Text="To update" Icon="{DynamicResource Icon.Update}" />
+              <d:Badge Text="Draft" Icon="{DynamicResource Icon.Draft}" />
+              <d:Badge Tone="Warn" Text="To remove" />
+              <d:Badge Tone="Bad" Text="Unusable" />
+              <d:Badge Text="Edited" Icon="{DynamicResource Icon.Edit}" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="heading" Text="Notices" />
+            <d:InfoBar Text="Setup has 2 steps left.">
+              <Button Content="Open setup" />
+            </d:InfoBar>
+            <d:InfoBar Tone="Warn" Text="Adding sounds needs ffmpeg.">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Classes="link" d:Ui.Icon="{DynamicResource Icon.OpenOutside}" Content="Get it" />
+                <Button Content="Locate" />
+              </StackPanel>
+            </d:InfoBar>
+            <d:InfoBar Tone="Bad" Text="The game was not found." CanClose="True" />
+            <d:InfoBar Tone="Good" Text="GTA V Enhanced is up to date." />
+            <d:InfoBar Tone="Neutral" Text="This is a copy. The original is kept." />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="heading" Text="Messages that pass" />
+            <Border Classes="toast" HorizontalAlignment="Left">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Text="Midnight Road removed" VerticalAlignment="Center" />
+                <Button Classes="small" Content="Undo" />
+              </StackPanel>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Border Classes="picture" Width="48" Height="48" />
+              <Border Classes="wheel" Width="48" Height="48" />
+              <PathIcon Classes="large good" Data="{DynamicResource Icon.Good}" />
+              <PathIcon Classes="large warn" Data="{DynamicResource Icon.Warning}" />
+              <PathIcon Classes="large bad" Data="{DynamicResource Icon.Error}" />
+              <PathIcon Classes="large accent" Data="{DynamicResource Icon.Info}" />
+              <PathIcon Classes="large muted" Data="{DynamicResource Icon.Circle}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <StackPanel Grid.Column="1" Spacing="24">
+
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="heading" Text="Where you are" />
+            <d:PageHeader Title="Stations">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button d:Ui.Icon="{DynamicResource Icon.FileAdd}" Content="Add" />
+                <Button Classes="primary" d:Ui.Icon="{DynamicResource Icon.Add}" Content="New station" />
+              </StackPanel>
+            </d:PageHeader>
+            <d:PageHeader Trail="Stations" Title="Night Drive FM" Note="Saved">
+              <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.More}" d:Ui.Hint="More" />
+            </d:PageHeader>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+              <Border Classes="rail">
+                <StackPanel Spacing="4">
+                  <Button Classes="nav here" d:Ui.Icon="{DynamicResource Icon.Stations}" Content="Stations" />
+                  <Button Classes="nav" d:Ui.Icon="{DynamicResource Icon.Setup}" Content="Setup" />
+                  <Button Classes="nav" d:Ui.Icon="{DynamicResource Icon.Settings}" Content="Settings" />
+                </StackPanel>
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="4">
+                <d:SectionItem d:Ui.Icon="{DynamicResource Icon.Identity}" Label="Identity" Mark="Done" />
+                <d:SectionItem d:Ui.Icon="{DynamicResource Icon.Song}" Label="Songs" Count="12" Mark="Done" IsCurrent="True" />
+                <d:SectionItem d:Ui.Icon="{DynamicResource Icon.Host}" Label="Host clips" Count="0" />
+                <d:SectionItem d:Ui.Icon="{DynamicResource Icon.Advert}" Label="Adverts" Count="2" Mark="Problem" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="heading" Text="Things to fill in" />
+            <d:Field Label="Name">
+              <TextBox Text="Night Drive FM" />
+            </d:Field>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <d:Field Label="Frequency" Hint="As on a radio dial">
+                <TextBox PlaceholderText="98.4 FM" />
+              </d:Field>
+              <d:Field Grid.Column="1" Label="Language" Error="Use a code, such as en or fr-CA">
+                <TextBox Text="english" />
+              </d:Field>
+            </Grid>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <ComboBox SelectedIndex="0" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="GTA V Enhanced" />
+                <ComboBoxItem Content="GTA V Legacy" />
+              </ComboBox>
+              <CheckBox Grid.Column="1" Content="The game's own adverts" IsChecked="True" />
+            </Grid>
+            <Slider Minimum="0" Maximum="10" Value="4" />
+            <ProgressBar Value="40" Maximum="100" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel>
+            <TextBlock Classes="heading" Text="Rows" Margin="0,0,0,8" />
+            <Button Classes="row">
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                <Border Classes="wheel" Width="40" Height="40" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Classes="strong" Text="Night Drive FM" />
+                  <TextBlock Classes="muted" Text="12 songs, 3 host clips" />
+                </StackPanel>
+                <d:Badge Grid.Column="2" Tone="Good" Text="In the game" />
+                <Button Grid.Column="3" Classes="icon" d:Ui.Icon="{DynamicResource Icon.More}" d:Ui.Hint="More" />
+              </Grid>
+            </Button>
+            <Border Classes="row">
+              <Grid ColumnDefinitions="Auto,*,*,Auto,Auto" ColumnSpacing="8">
+                <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Play}" d:Ui.Hint="Listen" />
+                <TextBox Grid.Column="1" Classes="inline" Text="Midnight Road" />
+                <TextBox Grid.Column="2" Classes="inline" Text="The Examples" />
+                <TextBlock Grid.Column="3" Classes="muted num" Text="3:41" VerticalAlignment="Center" />
+                <Button Grid.Column="4" Classes="icon" d:Ui.Icon="{DynamicResource Icon.Remove}" d:Ui.Hint="Remove" />
+              </Grid>
+            </Border>
+            <d:DropZone Text="Drop sound files here" Margin="0,12,0,0" />
+            <d:DropZone Text="Drop to add" IsActive="True" Margin="0,8,0,0" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <d:EmptyState Icon="{DynamicResource Icon.Host}" Title="No host clips" Text="Someone talking between songs.">
+            <Button d:Ui.Icon="{DynamicResource Icon.Add}" Content="Add clips" />
+          </d:EmptyState>
+        </Border>
+
+        <Border Classes="dialog" HorizontalAlignment="Left" MaxWidth="440">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="title" Text="Remove Night Drive FM?" TextWrapping="Wrap" />
+            <TextBlock Text="Its file goes to the Recycle Bin." TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,12,0,0">
+              <Button Content="Cancel" />
+              <Button Classes="danger primary" Content="Remove" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </StackPanel>
+</UserControl>

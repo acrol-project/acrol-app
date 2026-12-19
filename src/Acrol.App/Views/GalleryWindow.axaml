@@ -1,0 +1,6 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="using:Acrol.App.Views"
+        x:Class="Acrol.App.Views.GalleryWindow" Title="ACROL design system" Icon="/Assets/acrol.ico" Width="1100" Height="800" WindowStartupLocation="CenterScreen">
+  <ScrollViewer>
+    <v:GalleryView />
+  </ScrollViewer>
+</Window>

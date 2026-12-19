@@ -13,6 +13,7 @@ Every dependency is checked for compatibility with the MIT licence before it is 
 | MicroCom.Runtime | 0.11.7 | MIT | Used by Avalonia |
 | Tmds.DBus.Protocol | 0.94.1 | MIT | Used by Avalonia |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT, Copyright (c) .NET Foundation and Contributors | Connecting the window to the code |
+| Fluent UI System Icons (the shapes of about 50 icons, in `Design/Icons.axaml`) | As of December 2026 | MIT, Copyright (c) 2020 Microsoft Corporation | The icons |
 | NVorbis | 0.10.5 | MIT, Copyright (c) 2020 Andrew Ward | Decoding station sound (through acrol-gta5-enhanced) |
 | Newtonsoft.Json | 13.0.3 | MIT, Copyright (c) 2007 James Newton-King | Reading and writing station packs (also through acrol-core) |
 | .NET runtime, with its program launcher | 10.0 | MIT, Copyright (c) .NET Foundation and Contributors, except for the two files below. Further notices in its `THIRD-PARTY-NOTICES.TXT` | Running the programs |

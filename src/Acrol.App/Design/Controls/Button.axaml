@@ -1,0 +1,150 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="using:Acrol.App.Design">
+  <!-- Button. One look per job:
+         (none)    something you can do here
+         primary   the one main action of the screen, at most one in view
+         subtle    a lesser action, or one that repeats in every row
+         danger    removes or takes out; with primary, the confirming button of such a question
+         link      opens something outside the app, or goes to another page
+         icon      an icon alone; give it d:Ui.Hint
+         nav       a destination in the side bar; "here" marks the current one
+         row       a whole row of a list that opens what it shows
+       d:Ui.Icon puts an icon in front of the text. -->
+  <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
+    <Setter Property="Background" Value="{DynamicResource Surface.Card}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line.Soft}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="MinHeight" Value="{DynamicResource Size.Control}" />
+    <Setter Property="FontSize" Value="{DynamicResource Font.Body}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_Back" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <Panel>
+            <Border Name="PART_Mark" Width="3" Height="16" CornerRadius="2" HorizontalAlignment="Left" Background="{DynamicResource Accent}" IsVisible="False" />
+            <Grid ColumnDefinitions="Auto,*" Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+              <PathIcon Name="PART_Icon" Width="{DynamicResource Size.Icon}" Height="{DynamicResource Size.Icon}" Margin="0,0,8,0" Data="{TemplateBinding d:Ui.Icon}"
+                        Foreground="{TemplateBinding Foreground}" IsVisible="{TemplateBinding d:Ui.Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" RecognizesAccessKey="True"
+                                VerticalAlignment="Center" IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </Grid>
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Surface.CardHover}" />
+    </Style>
+    <Style Selector="^:pressed">
+      <Setter Property="Background" Value="{DynamicResource Surface.CardPressed}" />
+    </Style>
+
+    <Style Selector="^.primary">
+      <Setter Property="Background" Value="{DynamicResource Accent}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text.OnAccent}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Accent.Hover}" />
+      </Style>
+      <Style Selector="^:pressed">
+        <Setter Property="Background" Value="{DynamicResource Accent.Pressed}" />
+      </Style>
+    </Style>
+
+    <Style Selector="^.subtle, ^.icon, ^.nav, ^.row, ^.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+      </Style>
+      <Style Selector="^:pressed">
+        <Setter Property="Background" Value="{DynamicResource Surface.Pressed}" />
+      </Style>
+    </Style>
+
+    <Style Selector="^.danger">
+      <Setter Property="Foreground" Value="{DynamicResource Bad.Text}" />
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Bad.Back}" />
+      </Style>
+      <Style Selector="^:pressed">
+        <Setter Property="Background" Value="{DynamicResource Bad.Back}" />
+      </Style>
+    </Style>
+    <Style Selector="^.danger.primary">
+      <Setter Property="Background" Value="{DynamicResource Bad.Solid}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text.OnBad}" />
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Bad.SolidHover}" />
+      </Style>
+      <Style Selector="^:pressed">
+        <Setter Property="Background" Value="{DynamicResource Bad.SolidHover}" />
+      </Style>
+    </Style>
+
+    <Style Selector="^.link">
+      <Setter Property="Foreground" Value="{DynamicResource Accent.Text}" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="^.icon">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Width" Value="{DynamicResource Size.Control}" />
+      <Setter Property="Height" Value="{DynamicResource Size.Control}" />
+      <Style Selector="^ /template/ PathIcon#PART_Icon">
+        <Setter Property="Margin" Value="0" />
+      </Style>
+    </Style>
+
+    <Style Selector="^.small">
+      <Setter Property="MinHeight" Value="{DynamicResource Size.ControlSmall}" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="FontSize" Value="{DynamicResource Font.Small}" />
+    </Style>
+    <Style Selector="^.icon.small">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Width" Value="{DynamicResource Size.ControlSmall}" />
+      <Setter Property="Height" Value="{DynamicResource Size.ControlSmall}" />
+    </Style>
+
+    <Style Selector="^.nav">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Padding" Value="12,0" />
+      <Style Selector="^ /template/ PathIcon#PART_Icon">
+        <Setter Property="Margin" Value="0,0,12,0" />
+      </Style>
+    </Style>
+    <Style Selector="^.nav.here">
+      <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Style Selector="^ /template/ Border#PART_Mark">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+    </Style>
+
+    <Style Selector="^.row">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Card}" />
+      <Setter Property="Padding" Value="12,8" />
+    </Style>
+
+    <Style Selector="^:disabled">
+      <Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" />
+    </Style>
+    <Style Selector="^.primary:disabled">
+      <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

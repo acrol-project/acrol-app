@@ -1,0 +1,24 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="using:Acrol.App.Design">
+  <!-- DropZone: where files can be dropped. -->
+  <ControlTheme x:Key="{x:Type d:DropZone}" TargetType="d:DropZone">
+    <Setter Property="Foreground" Value="{DynamicResource Text.Muted}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line.Control}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Rectangle Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="1" StrokeDashArray="4,4" RadiusX="8" RadiusY="8" />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="16,12">
+            <PathIcon Width="{DynamicResource Size.Icon}" Height="{DynamicResource Size.Icon}" Data="{DynamicResource Icon.Drop}" Foreground="{TemplateBinding Foreground}" />
+            <TextBlock Text="{TemplateBinding Text}" FontSize="{DynamicResource Font.Small}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:active">
+      <Setter Property="Foreground" Value="{DynamicResource Accent.Text}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+      <Setter Property="Background" Value="{DynamicResource Accent.Back}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

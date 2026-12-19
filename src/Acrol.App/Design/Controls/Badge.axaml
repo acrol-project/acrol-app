@@ -1,0 +1,40 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="using:Acrol.App.Design">
+  <!-- Badge: a state in one word with its icon. Never more than one per row. -->
+  <ControlTheme x:Key="{x:Type d:Badge}" TargetType="d:Badge">
+    <Setter Property="Background" Value="{DynamicResource Neutral.Back}" />
+    <Setter Property="Foreground" Value="{DynamicResource Neutral.Text}" />
+    <Setter Property="Icon" Value="{DynamicResource Icon.Circle}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="{DynamicResource Radius.Pill}" Padding="8,2,10,2">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <PathIcon Width="14" Height="14" Data="{TemplateBinding Icon}" Foreground="{TemplateBinding Foreground}" />
+            <TextBlock Text="{TemplateBinding Text}" FontSize="{DynamicResource Font.Caption}" FontWeight="Medium" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:info">
+      <Setter Property="Background" Value="{DynamicResource Accent.Back}" />
+      <Setter Property="Foreground" Value="{DynamicResource Accent.Text}" />
+      <Setter Property="Icon" Value="{DynamicResource Icon.Info}" />
+    </Style>
+    <Style Selector="^:good">
+      <Setter Property="Background" Value="{DynamicResource Good.Back}" />
+      <Setter Property="Foreground" Value="{DynamicResource Good.Text}" />
+      <Setter Property="Icon" Value="{DynamicResource Icon.Good}" />
+    </Style>
+    <Style Selector="^:warn">
+      <Setter Property="Background" Value="{DynamicResource Warn.Back}" />
+      <Setter Property="Foreground" Value="{DynamicResource Warn.Text}" />
+      <Setter Property="Icon" Value="{DynamicResource Icon.Warning}" />
+    </Style>
+    <Style Selector="^:bad">
+      <Setter Property="Background" Value="{DynamicResource Bad.Back}" />
+      <Setter Property="Foreground" Value="{DynamicResource Bad.Text}" />
+      <Setter Property="Icon" Value="{DynamicResource Icon.Error}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

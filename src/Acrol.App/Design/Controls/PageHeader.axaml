@@ -1,0 +1,23 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="using:Acrol.App.Design">
+  <!-- PageHeader: where you are, the way back, and the page's own actions at the right (its content). -->
+  <ControlTheme x:Key="{x:Type d:PageHeader}" TargetType="d:PageHeader">
+    <Setter Property="Margin" Value="0,0,0,16" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" MinHeight="40">
+          <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Back}" d:Ui.Hint="Back" Command="{TemplateBinding BackCommand}" Margin="-8,0,4,0"
+                  IsVisible="{TemplateBinding Trail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{TemplateBinding Trail, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Button Classes="subtle" Content="{TemplateBinding Trail}" Command="{TemplateBinding BackCommand}" Foreground="{DynamicResource Text.Muted}" FontSize="{DynamicResource Font.Title}" Padding="4,0" />
+            <PathIcon Width="{DynamicResource Size.Icon}" Height="{DynamicResource Size.Icon}" Data="{DynamicResource Icon.ChevronRight}" Foreground="{DynamicResource Text.Muted}" Margin="4,0,8,0" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+            <TextBlock Name="PART_Title" Text="{TemplateBinding Title}" FontSize="{DynamicResource Font.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock Text="{TemplateBinding Note}" FontSize="{DynamicResource Font.Caption}" Foreground="{DynamicResource Text.Muted}" VerticalAlignment="Center" Margin="0,4,0,0" />
+          </StackPanel>
+          <ContentPresenter Grid.Column="3" Content="{TemplateBinding Content}" VerticalAlignment="Center" Margin="12,0,0,0" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

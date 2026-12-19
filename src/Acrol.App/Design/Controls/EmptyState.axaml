@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="using:Acrol.App.Design">
+  <!-- EmptyState: what a list shows while it has nothing. One line says what belongs here; the content is the button that starts it. -->
+  <ControlTheme x:Key="{x:Type d:EmptyState}" TargetType="d:EmptyState">
+    <Setter Property="Padding" Value="24,32" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Spacing="8" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center">
+          <PathIcon Width="32" Height="32" Data="{TemplateBinding Icon}" Foreground="{DynamicResource Neutral.Icon}" HorizontalAlignment="Center"
+                    IsVisible="{TemplateBinding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Text="{TemplateBinding Title}" FontSize="{DynamicResource Font.Subtitle}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+          <TextBlock Text="{TemplateBinding Text}" FontSize="{DynamicResource Font.Small}" Foreground="{DynamicResource Text.Muted}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="360"
+                     HorizontalAlignment="Center" IsVisible="{TemplateBinding Text, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" Margin="0,8,0,0" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

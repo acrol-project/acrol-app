@@ -1,0 +1,42 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="using:Acrol.App.Design">
+  <!-- SectionItem: one part of what is being edited. Not a destination of the app: those are Button.nav in the side bar. -->
+  <ControlTheme x:Key="{x:Type d:SectionItem}" TargetType="d:SectionItem">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="Padding" Value="12,0,8,0" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="{DynamicResource Radius.Control}">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="{TemplateBinding Padding}" VerticalAlignment="Center">
+            <PathIcon Width="{DynamicResource Size.Icon}" Height="{DynamicResource Size.Icon}" Data="{TemplateBinding d:Ui.Icon}" Foreground="{TemplateBinding Foreground}" Margin="0,0,12,0" />
+            <TextBlock Grid.Column="1" Text="{TemplateBinding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="2" Text="{TemplateBinding Count}" FontSize="{DynamicResource Font.Caption}" Opacity="0.75" VerticalAlignment="Center" Margin="8,0,0,0" />
+            <Panel Grid.Column="3" Width="{DynamicResource Size.Icon}" Height="{DynamicResource Size.Icon}" Margin="8,0,0,0">
+              <PathIcon Name="PART_Done" Width="{DynamicResource Size.Icon}" Height="{DynamicResource Size.Icon}" Data="{DynamicResource Icon.Check}" Foreground="{DynamicResource Good.Icon}" IsVisible="False" />
+              <PathIcon Name="PART_Problem" Width="{DynamicResource Size.Icon}" Height="{DynamicResource Size.Icon}" Data="{DynamicResource Icon.Warning}" Foreground="{DynamicResource Warn.Icon}" IsVisible="False" />
+            </Panel>
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+    </Style>
+    <Style Selector="^:pressed">
+      <Setter Property="Background" Value="{DynamicResource Surface.Pressed}" />
+    </Style>
+    <Style Selector="^:current">
+      <Setter Property="Background" Value="{DynamicResource Accent.Back}" />
+      <Setter Property="Foreground" Value="{DynamicResource Accent.Text}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="^:done /template/ PathIcon#PART_Done">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^:problem /template/ PathIcon#PART_Problem">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

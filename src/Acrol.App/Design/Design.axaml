@@ -1,0 +1,15 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Everything of the design system that is a resource. App.axaml takes this and Styles.axaml. -->
+  <ResourceDictionary.MergedDictionaries>
+    <ResourceInclude Source="/Design/Tokens.axaml" />
+    <ResourceInclude Source="/Design/Icons.axaml" />
+    <ResourceInclude Source="/Design/Controls/Button.axaml" />
+    <ResourceInclude Source="/Design/Controls/Badge.axaml" />
+    <ResourceInclude Source="/Design/Controls/InfoBar.axaml" />
+    <ResourceInclude Source="/Design/Controls/PageHeader.axaml" />
+    <ResourceInclude Source="/Design/Controls/Field.axaml" />
+    <ResourceInclude Source="/Design/Controls/EmptyState.axaml" />
+    <ResourceInclude Source="/Design/Controls/SectionItem.axaml" />
+    <ResourceInclude Source="/Design/Controls/DropZone.axaml" />
+  </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

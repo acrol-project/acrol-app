@@ -1,0 +1,166 @@
+# The design system of the ACROL app
+
+How the app looks and speaks, in one place. A page is built from these parts and nothing else, so that every page works the same way and a change here reaches all of them.
+
+See it drawn: start the app with `--gallery`, or look at `src/Acrol.App/Views/GalleryView.axaml`. The gallery shows every part in every state and is the reference when this text and the app disagree.
+
+## What it is for
+
+In this order:
+
+1. **Clear.** Someone who has never seen the app knows where they are, what the page is about, and what to do next.
+2. **Short.** A word and an icon rather than a sentence. One line of help at most.
+3. **Calm.** One main action per screen. Colour means something or is absent.
+4. **Recognisable.** Only after the three above.
+
+## Where things are
+
+```
+src/Acrol.App/Design/
+  Tokens.axaml      every colour and size, by name
+  Icons.axaml       every icon, by meaning (made by make-icons.py)
+  Styles.axaml      looks that are a class on an ordinary control
+  Controls/         the parts that are more than a class
+  Ui.cs             Ui.Icon and Ui.Hint for buttons
+```
+
+It sits on Avalonia's Fluent theme, whose own controls (text box, list, tick box, slider) are used as they are and take their colours from `Tokens.axaml`.
+
+## Tokens
+
+Views never name a colour, a font size or a corner of their own. A test (`DesignTests`) fails when one does.
+
+**Surfaces**, from back to front: `Surface.Window`, `Surface.Rail` (the side bar), `Surface.Card`. `Surface.Hover`, `Surface.Pressed` and `Surface.Selected` lie over any of them. `Surface.Veil` dims the window behind a dialog. `Surface.Inverse` is for what passes over the page (toast, tooltip).
+
+**Text**: `Text.Primary`, `Text.Muted` (details), `Text.Disabled`.
+
+**Lines**: `Line.Soft` divides. `Line.Control` is the edge of something you can type in.
+
+**Accent** (`Accent`, `Accent.Hover`, `Accent.Pressed`, `Accent.Back`, `Accent.Text`, `Text.OnAccent`): the main action of a screen, what is selected, and "something for you to do". Nothing else.
+
+**Status**, each with `.Back`, `.Text` and `.Icon`:
+
+| Tone | Means | Example |
+|---|---|---|
+| `Good` | Done, nothing to do | In the game |
+| `Info` (the accent) | Something for you to do | To update |
+| `Warn` | Will go wrong, or needs care | To remove; Story Mode only |
+| `Bad` | Went wrong, cannot be used | Unusable |
+| `Neutral` | Just a fact | Draft |
+
+A status is always an icon and a word. Never colour alone.
+
+**Type**, on the font of Windows. Six sizes, by class on a `TextBlock`:
+
+| Class | Size | For |
+|---|---|---|
+| `display` | 28 | The gallery's own title. Rare |
+| `title` | 20 | The name of a page |
+| `subtitle` | 16 | The name of a part of a page |
+| (none) | 14 | Names and what you typed |
+| `muted` | 13 | Details next to a name |
+| `caption` | 12 | Hints |
+
+`strong` makes the name of a row semibold. `num` lines numbers up in columns. `heading` is the small title of a table column.
+
+**Space**: 4, 8, 12, 16, 24, 32, 48 and nothing in between. 4 inside a group, 8 between related things, 12 or 16 between groups, 24 between parts of a page.
+
+**Sizes**: controls are 32 high (28 for `small`), icons 16 (20 for `large`). Corners: 4 on controls, 8 on cards, 12 on dialogs.
+
+## Icons
+
+`Icon.Add`, `Icon.Play`, `Icon.Remove`, `Icon.Back`… named by what they mean in ACROL, not by what they show, so that one meaning always has one icon. They are Microsoft's Fluent UI System Icons (MIT). To add one: put its name in the list in `make-icons.py` and run it.
+
+One icon, one meaning: `Icon.Remove` is never used for "close", `Icon.Update` only for the game.
+
+## Parts
+
+### Button
+
+| Class | For | How many |
+|---|---|---|
+| `primary` | The main action of the screen | One in view |
+| (none) | Something you can do here | A few |
+| `subtle` | A lesser action | |
+| `icon` | An action that repeats in every row, or is known by its icon | |
+| `danger` | Removes or takes out. With `primary`: the confirming button of such a question | |
+| `link` | Opens something outside the app | |
+| `nav` (+ `here`) | A destination in the side bar | |
+| `row` | A whole row that opens what it shows | |
+
+`d:Ui.Icon` puts an icon in front of the text. A button of class `icon` must have `d:Ui.Hint`: one or two words that become its tooltip and its name for screen readers. A test checks this.
+
+### NavItem and SectionItem
+
+Two different things that must look different:
+
+- **`Button.nav`**: a destination of the app, in the side bar, on the rail's surface, with a bar at its left when you are there.
+- **`SectionItem`**: one part of the thing you are editing, inside the page, with a count and a tick (`Mark="Done"`) or a warning (`Mark="Problem"`), tinted with the accent when it is the one shown.
+
+### PageHeader
+
+The top of every page. `Title` is where you are. On a page that was opened from another, `Trail` names that page and the header shows a back arrow and `Trail > Title`; both go back (`BackCommand`). `Note` is a quiet word such as "Saved". The page's own actions are its content, at the right, main action last.
+
+### Field
+
+A label above, the control as content, and below it a `Hint` or, in its place, an `Error`.
+
+A text box of class `inline` is for table cells: it looks like text until you point at it or type in it.
+
+### Badge
+
+A state in one word with its icon: `<d:Badge Tone="Good" Text="In the game" />`. One per row.
+
+### InfoBar
+
+One thing to know on this page, in one line, with at most two buttons as its content. `Tone` as above; `CanClose` adds a cross. If it needs two sentences, it is not an InfoBar: shorten it, or it belongs in a dialog.
+
+### Rows, cards, empty lists, drop zones
+
+- `Border.card`: a part of a page with its own surface.
+- `Border.row`: a line of a list or table; `Button.row` when the whole row opens something.
+- `EmptyState`: what a list shows while it has nothing. A title, one line saying what belongs here, and the button that starts it.
+- `DropZone`: where files can be dropped. `IsActive` while something is dragged over the window.
+- `Border.wheel`: a station's icon as on the game's radio wheel, round on black in both themes. `Border.picture`: any other picture.
+
+### Dialog and toast
+
+- **Dialog** (`Border.dialog` over `Border.veil`): only for a decision that cannot be undone, for waiting, and for a result that must be read. The title is the question ("Remove Night Drive FM?"), the text one sentence of consequence, the buttons say what they do ("Remove", "Cancel"), the confirming one at the right.
+- **Toast** (`Border.toast`): what just happened, with **Undo** when it can be undone. Prefer a toast with Undo to a question.
+
+## Words
+
+1. **One name per thing**, everywhere:
+
+   | Word | Is |
+   |---|---|
+   | Station | What plays on the radio. Never "pack" or "radio" |
+   | Draft | A station that was never built |
+   | Build | Make the station from its sounds |
+   | Update game | Put what changed into the game |
+   | Remove | Take away, to the Recycle Bin |
+   | Restore | Put back as it was |
+   | Setup | What the game needs, once |
+
+2. **Buttons**: one or two words, a verb first ("Add songs", "Update game"). The same action has the same name before, during and after: **Remove** asks "Remove …?" and reports "… removed".
+3. **Help**: one short line at most, without "please" and without explaining the obvious. Longer explanations go behind a link to the guide.
+4. **Problems** say what is wrong and what to do, in that order: "The game is running. Close it, then try again."
+5. **Safety facts are shortened, never dropped**: Story Mode only; game files are not touched; what will be written, before it is.
+6. Sentence case. No exclamation marks. Numbers as digits.
+
+## For everyone
+
+Checked by tests where a test can check it:
+
+- Text has a contrast of at least 4.5 to 1 with what is behind it, icons and edges 3 to 1, in both themes (`DesignTests`, over the pairs that are used).
+- Everything can be reached and used with the keyboard, in reading order, with a visible focus. Enter confirms a dialog, Esc cancels it, Alt+Left goes back.
+- Every icon-only button has a name.
+- Nothing is told by colour alone.
+- Things to click are at least 28 by 28, 32 where there is room.
+- Pages hold at the smallest window, 820 by 460.
+
+## Changing it
+
+- A new colour or size: add a token, for both themes, and a line here. Add its pairs to the contrast test.
+- A new part: build it in `Design/`, show every state in the gallery, describe it here.
+- A page needs something the system lacks: extend the system. Do not make an exception in the page.
