@@ -126,7 +126,18 @@ One thing to know on this page, in one line, with at most two buttons as its con
 ### Dialog and toast
 
 - **Dialog** (`Border.dialog` over `Border.veil`): only for a decision that cannot be undone, for waiting, and for a result that must be read. The title is the question ("Remove Night Drive FM?"), the text one sentence of consequence, the buttons say what they do ("Remove", "Cancel"), the confirming one at the right.
-- **Toast** (`Border.toast`): what just happened, with **Undo** when it can be undone. Prefer a toast with Undo to a question.
+- **Toast** (`Border.toast`): what just happened, with **Undo** when it can be undone. Prefer a toast with Undo to a question. It leaves by itself after 8 seconds, and when the page is left.
+- In a dialog, what must be known is an `InfoBar` (Story Mode), what is good to know a quiet line with an icon (the question from Windows), and a long list is folded behind **Show** with its count as the title ("3 files will be written").
+
+### A page
+
+Every page is the same three things, top to bottom:
+
+1. `PageHeader`: where you are, and the page's own actions at the right.
+2. The content, which scrolls.
+3. `Border.bar`, on pages where something comes next: at the left what stands now or what to do next, at the right the one `primary` button. The next step is always in this place: **Next: add a song**, then **Build station**, then **Update game**.
+
+A page that is opened from another (a station from the list) shows the trail in its header and is not in the side bar. The side bar holds destinations only, never the parts of one thing: those are `SectionItem`s inside the page.
 
 ## Words
 
@@ -141,6 +152,14 @@ One thing to know on this page, in one line, with at most two buttons as its con
    | Remove | Take away, to the Recycle Bin |
    | Restore | Put back as it was |
    | Setup | What the game needs, once |
+   | Identity, Songs, Host clips, Jingles, Adverts, Options | The parts of a station, always in this order |
+   | In the game | The station is on the radio as it is here |
+   | To add, To update, To remove | What **Update game** will do with it |
+   | Unusable | A file that cannot be read |
+   | Edited | The player changed a station that someone else made |
+   | Next | The one thing to do now, in the bar at the bottom of a station |
+
+   Not used: "pack", "project", "station maker", "sync", "install". The file is "a station file" or `.radiopack`.
 
 2. **Buttons**: one or two words, a verb first ("Add songs", "Update game"). The same action has the same name before, during and after: **Remove** asks "Remove …?" and reports "… removed".
 3. **Help**: one short line at most, without "please" and without explaining the obvious. Longer explanations go behind a link to the guide.

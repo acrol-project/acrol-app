@@ -8,28 +8,48 @@ The window for [ACROL](https://github.com/acrol-project), Arkan's Custom Radio O
 
 ## What it does
 
-- Shows your stations and whether they are in the game. If you have both editions, you switch between them in the app.
+- Shows all your stations in one list, those you made and those you added, and whether each is in the game. If you have both editions, you switch between them in the app.
 - Adds a station when you drop its `.radiopack` file on the window.
-- Lets you change a station you added: take out a song, turn off the adverts, rename it, add songs of your own.
-- Updates the game, or takes ACROL out of it, after showing every change and asking.
+- Makes stations from your own songs.
+- Lets you change any station: take out a song, turn off the adverts, rename it, add songs of your own.
+- Updates the game, or takes ACROL out of it, after saying what will change and asking.
 - Checks what the game needs, and where to get it.
-- Makes stations from your own songs, in the station maker.
 
 It never changes the game's original files, and it never connects to the internet by itself. Start it normally, not as administrator: if Windows protects the game folder, it asks you once for each game.
 
-## The station maker
+## Find your way
 
-1. Give the station a name. It gets a folder of its own in `Documents\ACROL\projects`.
-2. Drop your songs on the window. Titles and artists come from the files, and you can change them.
-3. Drop a picture. It becomes the logo and the round wheel icon, which you can adjust.
-4. Add host clips, jingles and adverts if you like.
-5. Press **Build**, and put the result in your stations.
+The side bar has three places: **Stations**, **Setup** and **Settings**. A dot on Setup means something is left to do there. The game you are working with and the Story Mode rule are at the bottom of it, on every page.
+
+A station opens one level below the list. The top then reads **Stations > its name**: the arrow, the word Stations, Alt+Left and the back button of a mouse all lead back.
+
+In the list, each station says where it stands:
+
+| It says | Meaning |
+|---|---|
+| **In the game** | Nothing to do |
+| **To add**, **To update**, **To remove** | **Update game** will do this |
+| **Draft** | You are making it. It was never built |
+| **Unusable** | The file cannot be read. The row says why |
+| **Edited** | You changed a station that someone else made. The original is kept |
+
+The **...** at the end of a row has the rest: Edit, Restore original, Show in folder, Remove.
+
+## Make a station
+
+1. On the Stations page, press **New station** and give it a name. It gets a folder of its own in `Documents\ACROL\projects`.
+2. The station opens with its parts at the left: **Identity**, **Songs**, **Host clips**, **Jingles**, **Adverts**, **Options**. A tick means a part is fine, a warning that it needs a look.
+3. The bar at the bottom names the next thing to do, such as "Add a song". Click it to go there.
+4. In **Songs**, press **Add songs** or drop them on the window. Titles and artists come from the files; click one to change it.
+5. In **Identity**, choose a picture. It becomes the logo and the round wheel icon, which you can adjust.
+6. When nothing is left, the bar reads **Ready to build**. Press **Build station**. The station is now in your list.
+7. Press **Update game**.
 
 Your own files are copied, never changed. Songs can be MP3, FLAC, WAV, Ogg, Opus, M4A, AAC, WMA or AIFF. Every change is saved as you make it.
 
 The folder is an ordinary [station folder](https://github.com/acrol-project/acrol-core/blob/main/docs/make-a-station.md), so you can also edit its `station.json` by hand. The app keeps the fields it does not show. Removing a song from the station leaves its file in the folder.
 
-The station maker needs [ffmpeg](https://ffmpeg.org/) 5.1 or newer, which is not included. Playing stations does not, and neither does taking things out of a station you added.
+Adding sounds, changing a volume and listening need [ffmpeg](https://ffmpeg.org/) 5.1 or newer, which is not included. Everything else works without it, also taking things out of a station you added.
 
 Only share stations made from sound you have the right to share.
 
@@ -37,23 +57,23 @@ Only share stations made from sound you have the right to share.
 
 You can change any station in your list, also one that someone else made.
 
-1. On the **Stations** page, press **Edit** next to the station. It opens in the station maker.
+1. On the **Stations** page, click the station. It opens as a station of your own does.
 2. Change what you like:
-   - **Remove** next to a song, a host clip, a jingle or an advert takes it out.
-   - **Remove all** turns off all host clips, all jingles or all adverts at once.
-   - The game's own adverts and news are two boxes under **More details**.
-   - The name, the picture and the other details work as for a station of your own.
+   - The bin at the end of a song, a host clip, a jingle or an advert takes it out. **Undo** shows for a few seconds.
+   - **Remove all**, in the **...** of a part, turns off all host clips, all jingles or all adverts at once.
+   - The game's own adverts and news are two boxes under **Options**.
+   - The name, the picture and the other details are under **Identity**.
    - **Add songs** adds your own songs.
-3. Press **Put in my stations**. Your version takes the place of the station, in the same spot on the radio wheel.
-4. Press **Update game** on the Stations page, as after any change.
+3. Press **Build station**. Your version takes the place of the station, in the same spot on the radio wheel.
+4. Press **Update game**, as after any change.
 
 Good to know:
 
 - **Nothing loses quality.** Sounds you do not touch are kept exactly as they are. Only songs you add are converted. Changing the volume of a song converts that one song again.
 - **You need ffmpeg only to add sounds, to change a volume, or to listen.** Taking things out, renaming and a new picture work without it.
-- **Your station stays as it is until step 3.** Until then you work on a copy, in `Documents\ACROL\projects`. You can stop and go on later: press **Edit** again.
-- **ACROL keeps the original**, in a folder named `originals` inside your stations folder. **Restore original** on the Stations page puts it back. Your version and the copy then go to the Recycle Bin.
-- **A newer version from the author.** When you add a newer file of a station you changed, ACROL asks first, because the new file replaces your version. Your changes are not carried over: make them again with **Edit**.
+- **Your station stays as it is until step 3.** Until then you work on a copy, in `Documents\ACROL\projects`. You can stop and go on later: open the station again.
+- **ACROL keeps the original**, in a folder named `originals` inside your stations folder. **Restore original**, in the **...** of its row, puts it back. Your version and the copy then go to the Recycle Bin.
+- **A newer version from the author.** When you add a newer file of a station you changed, ACROL asks first, because the new file replaces your version. Your changes are not carried over: make them again.
 - **Removing** a station you changed also moves the kept original to the Recycle Bin.
 - A station that you made yourself opens in the folder you made it in. No copy is needed there.
 
@@ -75,7 +95,9 @@ dotnet publish ..\acrol-gta5-enhanced\src\Acrol.Gta5.Cli -c Release -o artifacts
 
 Then start `artifacts\ACROL\acrol-app.exe`. `pack.ps1 -Version 0.0.0` makes the complete download, with the .NET runtime. **Release** under Actions does the same on GitHub and can leave a draft release. Its notes are in `docs/release-notes`.
 
-To see pictures of every screen, set `ACROL_SCREENSHOTS` to a folder before running the tests. The tests of the station maker need ffmpeg, and are skipped without it.
+To see pictures of every screen, in light and dark and at the smallest window, set `ACROL_SCREENSHOTS` to a folder before running the tests. The tests that make a station need ffmpeg, and are skipped without it.
+
+The look is a small design system: named colours and sizes, icons, and parts such as buttons, badges and page headers. [docs/design-system.md](docs/design-system.md) describes it, and `acrol-app.exe --gallery` shows every part in every state. Tests keep hand-typed colours and sizes out of the pages.
 
 Avalonia's build tools normally send statistics about each build to its makers. This repository turns that off.
 
