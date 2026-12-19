@@ -153,7 +153,9 @@ One thing to know on this page, in one line, with at most two buttons as its con
 Checked by tests where a test can check it:
 
 - Text has a contrast of at least 4.5 to 1 with what is behind it, icons and edges 3 to 1, in both themes (`DesignTests`, over the pairs that are used).
-- Everything can be reached and used with the keyboard, in reading order, with a visible focus. Enter confirms a dialog, Esc cancels it, Alt+Left goes back.
+- Everything can be reached and used with the keyboard. Tab follows the order of reading, which is the order things are written in: write a page top to bottom and left to right, with a `Grid`, not with a `DockPanel` that names the bottom first (`WindowTests` walks every page with Tab).
+- The keyboard's place shows as a ring of two lines (`Focus.Outer`, `Focus.Inner`), one of which shows on any colour. It appears after Tab or an arrow key, not after a click.
+- Enter confirms a dialog, Esc cancels it, Alt+Left goes back. An open dialog keeps the keyboard to itself.
 - Every icon-only button has a name.
 - Nothing is told by colour alone.
 - Things to click are at least 28 by 28, 32 where there is room.

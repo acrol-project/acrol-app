@@ -7,6 +7,17 @@
     <Setter Property="FontSize" Value="{DynamicResource Font.Body}" />
   </Style>
 
+  <!-- Where the keyboard is. Shown when Tab or an arrow key moved there, not after a click. Drawn inside the edge, so that nothing cuts it off. -->
+  <Style Selector=":is(Control)">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource Focus.Outer}" CornerRadius="{DynamicResource Radius.Control}">
+          <Border BorderThickness="1" BorderBrush="{DynamicResource Focus.Inner}" CornerRadius="{DynamicResource Radius.Control}" />
+        </Border>
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+
   <!-- Text. Body text needs no class. -->
   <Style Selector="TextBlock.display">
     <Setter Property="FontSize" Value="{DynamicResource Font.Display}" />

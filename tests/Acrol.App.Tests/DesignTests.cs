@@ -78,6 +78,8 @@ public sealed partial class DesignTests
         Text("Accent.OnInverse", "Surface.Inverse");
         foreach (string shape in new[] { "Line.Control", "Good.Icon", "Warn.Icon", "Bad.Icon", "Neutral.Icon", "Accent" }) Shape(shape, "Surface.Window", "Surface.Card");
         Shape("Neutral.Icon", "Surface.Rail");
+        Shape("Focus.Outer", "Surface.Window", "Surface.Rail", "Surface.Card", "Accent.Back");
+        Shape("Focus.Inner", "Accent", "Surface.Inverse", "Bad.Solid");
         Shape("Good.Icon", "Good.Back");
         Shape("Warn.Icon", "Warn.Back");
         Shape("Bad.Icon", "Bad.Back");

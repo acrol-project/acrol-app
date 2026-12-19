@@ -2,8 +2,8 @@
              xmlns:vm="using:Acrol.App.ViewModels" xmlns:d="using:Acrol.App.Design"
              x:Class="Acrol.App.Views.StationsView" x:DataType="vm:MainViewModel">
   <!-- Every station in one list: those in the game, those waiting for it, and those still being made. -->
-  <DockPanel>
-    <d:PageHeader DockPanel.Dock="Top" Title="Stations">
+  <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <d:PageHeader Title="Stations">
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button Name="AddButton" d:Ui.Icon="{DynamicResource Icon.FileAdd}" Content="Add" ToolTip.Tip="Add a station file made by you or by someone else"
                 Command="{Binding AddStationCommand}" IsEnabled="{Binding IsIdle}" />
@@ -24,7 +24,7 @@
       </StackPanel>
     </d:PageHeader>
 
-    <StackPanel DockPanel.Dock="Top">
+    <StackPanel Grid.Row="1">
       <d:InfoBar Tone="Bad" Text="{Binding Problem}" Margin="0,0,0,12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <d:InfoBar Text="{Binding SetupLeft}" Margin="0,0,0,12" IsVisible="{Binding SetupIncomplete}">
         <Button Content="Open setup" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Setup}" />
@@ -46,16 +46,7 @@
       </Border>
     </StackPanel>
 
-    <!-- What to do next, always in the same place. -->
-    <Border DockPanel.Dock="Bottom" Classes="bar" Margin="0,12,0,0" IsVisible="{Binding !IsEmpty}">
-      <DockPanel>
-        <Button Name="UpdateButton" DockPanel.Dock="Right" Classes="primary" d:Ui.Icon="{DynamicResource Icon.Update}" Content="{Binding UpdateText}" Command="{Binding UpdateCommand}"
-                IsVisible="{Binding CanUpdate}" IsEnabled="{Binding IsIdle}" Margin="12,0,0,0" />
-        <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap" VerticalAlignment="Center" />
-      </DockPanel>
-    </Border>
-
-    <ScrollViewer>
+    <ScrollViewer Grid.Row="2">
       <StackPanel>
         <ItemsControl ItemsSource="{Binding Rows}">
           <ItemsControl.ItemTemplate>
@@ -113,5 +104,14 @@
         <d:DropZone Text="Drop station files here" Margin="0,12,0,0" IsVisible="{Binding !$parent[UserControl].((vm:MainViewModel)DataContext).IsDragging}" />
       </StackPanel>
     </ScrollViewer>
-  </DockPanel>
+
+    <!-- What to do next, always in the same place. -->
+    <Border Grid.Row="3" Classes="bar" Margin="0,12,0,0" IsVisible="{Binding !IsEmpty}">
+      <DockPanel>
+        <Button Name="UpdateButton" DockPanel.Dock="Right" Classes="primary" d:Ui.Icon="{DynamicResource Icon.Update}" Content="{Binding UpdateText}" Command="{Binding UpdateCommand}"
+                IsVisible="{Binding CanUpdate}" IsEnabled="{Binding IsIdle}" Margin="12,0,0,0" />
+        <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+  </Grid>
 </UserControl>

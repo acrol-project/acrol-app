@@ -35,6 +35,9 @@
       <SolidColorBrush x:Key="Accent.Text" Color="#0C447C" />
       <SolidColorBrush x:Key="Text.OnAccent" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Accent.OnInverse" Color="#9CC4FF" />
+      <!-- Where the keyboard is: two lines, so that one of them shows on any colour. -->
+      <SolidColorBrush x:Key="Focus.Outer" Color="#1B1B1A" />
+      <SolidColorBrush x:Key="Focus.Inner" Color="#FFFFFF" />
 
       <!-- Status. Always with an icon and a word, never the colour alone. -->
       <SolidColorBrush x:Key="Good.Back" Color="#E1F5EE" />
@@ -99,6 +102,8 @@
       <SolidColorBrush x:Key="Accent.Text" Color="#B5D4F4" />
       <SolidColorBrush x:Key="Text.OnAccent" Color="#0B1B33" />
       <SolidColorBrush x:Key="Accent.OnInverse" Color="#1558C0" />
+      <SolidColorBrush x:Key="Focus.Outer" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Focus.Inner" Color="#1B1B1A" />
 
       <SolidColorBrush x:Key="Good.Back" Color="#085041" />
       <SolidColorBrush x:Key="Good.Text" Color="#9FE1CB" />

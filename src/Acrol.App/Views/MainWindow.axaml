@@ -8,8 +8,22 @@
     <Grid ColumnDefinitions="Auto,*" IsEnabled="{Binding !Dialog.IsOpen}">
 
       <Border Classes="rail" Width="{DynamicResource Size.Rail}">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Bottom" Spacing="8">
+        <Grid RowDefinitions="*,Auto">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="subtitle" Text="ACROL" Margin="12,4,0,12" />
+            <Button Name="StationsTab" Classes="nav" Classes.here="{Binding InStations}" d:Ui.Icon="{DynamicResource Icon.Stations}" Content="Stations"
+                    Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Stations}" />
+            <Button Name="SetupTab" Classes="nav" Classes.here="{Binding OnSetup}" d:Ui.Icon="{DynamicResource Icon.Setup}"
+                    Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Setup}" AutomationProperties.Name="Setup">
+              <DockPanel>
+                <Ellipse DockPanel.Dock="Right" Width="8" Height="8" Fill="{DynamicResource Warn.Icon}" VerticalAlignment="Center" IsVisible="{Binding SetupIncomplete}" ToolTip.Tip="{Binding SetupLeft}" />
+                <TextBlock Text="Setup" />
+              </DockPanel>
+            </Button>
+            <Button Name="SettingsTab" Classes="nav" Classes.here="{Binding OnSettings}" d:Ui.Icon="{DynamicResource Icon.Settings}" Content="Settings"
+                    Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Settings}" />
+          </StackPanel>
+          <StackPanel Grid.Row="1" Spacing="8">
             <d:Field Label="Game" IsVisible="{Binding HasSeveralGames}">
               <ComboBox Name="GameBox" ItemsSource="{Binding Games}" SelectedItem="{Binding Game}" IsEnabled="{Binding IsIdle}" HorizontalAlignment="Stretch">
                 <ComboBox.ItemTemplate>
@@ -34,21 +48,7 @@
               </Button.Flyout>
             </Button>
           </StackPanel>
-          <StackPanel Spacing="4">
-            <TextBlock Classes="subtitle" Text="ACROL" Margin="12,4,0,12" />
-            <Button Name="StationsTab" Classes="nav" Classes.here="{Binding InStations}" d:Ui.Icon="{DynamicResource Icon.Stations}" Content="Stations"
-                    Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Stations}" />
-            <Button Name="SetupTab" Classes="nav" Classes.here="{Binding OnSetup}" d:Ui.Icon="{DynamicResource Icon.Setup}"
-                    Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Setup}" AutomationProperties.Name="Setup">
-              <DockPanel>
-                <Ellipse DockPanel.Dock="Right" Width="8" Height="8" Fill="{DynamicResource Warn.Icon}" VerticalAlignment="Center" IsVisible="{Binding SetupIncomplete}" ToolTip.Tip="{Binding SetupLeft}" />
-                <TextBlock Text="Setup" />
-              </DockPanel>
-            </Button>
-            <Button Name="SettingsTab" Classes="nav" Classes.here="{Binding OnSettings}" d:Ui.Icon="{DynamicResource Icon.Settings}" Content="Settings"
-                    Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Settings}" />
-          </StackPanel>
-        </DockPanel>
+        </Grid>
       </Border>
 
       <DockPanel Grid.Column="1" Margin="{DynamicResource Pad.Page}">

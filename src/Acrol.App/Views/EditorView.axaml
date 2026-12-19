@@ -3,12 +3,12 @@
              x:Class="Acrol.App.Views.EditorView" x:DataType="vm:MainViewModel">
   <!-- One station, open. Its parts are at the left, each with a mark; the bar at the bottom always names the next thing to do.
        A new feature of stations becomes a new part. -->
-  <DockPanel>
-    <d:PageHeader DockPanel.Dock="Top" Trail="Stations" Title="{Binding Maker.Station.Heading}" Note="{Binding Maker.Station.SaveText}" BackCommand="{Binding UpCommand}">
+  <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <d:PageHeader Trail="Stations" Title="{Binding Maker.Station.Heading}" Note="{Binding Maker.Station.SaveText}" BackCommand="{Binding UpCommand}">
       <Button Classes="subtle" d:Ui.Icon="{DynamicResource Icon.FolderOpen}" Content="Folder" ToolTip.Tip="Show the folder this station is made in" Command="{Binding Maker.Station.ShowFolderCommand}" />
     </d:PageHeader>
 
-    <StackPanel DockPanel.Dock="Top">
+    <StackPanel Grid.Row="1">
       <d:InfoBar Tone="Warn" Text="{Binding Maker.FfmpegText}" Margin="0,0,0,12" IsVisible="{Binding !Maker.CanWork}">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button Classes="link" d:Ui.Icon="{DynamicResource Icon.OpenOutside}" Content="Get ffmpeg" Command="{Binding Maker.DownloadFfmpegCommand}" />
@@ -19,43 +19,7 @@
       <d:InfoBar Tone="Neutral" Text="{x:Static vm:StationEditor.CopyText}" Margin="0,0,0,12" IsVisible="{Binding Maker.Station.IsCopy, FallbackValue=False}" />
     </StackPanel>
 
-    <!-- The next step. It leads to the part where it is done; when nothing is left it is the button that builds, and then the one that updates the game. -->
-    <Border DockPanel.Dock="Bottom" Classes="bar" Margin="0,12,0,0">
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
-          <Button Name="BuildButton" Classes="primary" d:Ui.Icon="{DynamicResource Icon.Build}" Content="{Binding Maker.Station.BuildText}" Command="{Binding Maker.Station.BuildCommand}"
-                  IsEnabled="{Binding Maker.Station.IsReady, FallbackValue=False}" IsVisible="{Binding !Maker.Station.IsBuilt, FallbackValue=True}" />
-          <Button Name="EditorUpdateButton" Classes="primary" d:Ui.Icon="{DynamicResource Icon.Update}" Content="{Binding UpdateText}" Command="{Binding UpdateCommand}" IsEnabled="{Binding IsIdle}">
-            <Button.IsVisible>
-              <MultiBinding Converter="{x:Static BoolConverters.And}">
-                <Binding Path="Maker.Station.IsBuilt" FallbackValue="False" />
-                <Binding Path="CanUpdate" />
-              </MultiBinding>
-            </Button.IsVisible>
-          </Button>
-        </StackPanel>
-        <Panel VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Maker.Station.HasNext, FallbackValue=False}">
-            <PathIcon Classes="warn" Data="{DynamicResource Icon.Circle}" />
-            <TextBlock Classes="strong" Text="Next" VerticalAlignment="Center" />
-            <Button Name="NextButton" Classes="link" d:Ui.Icon="{DynamicResource Icon.Forward}" Content="{Binding Maker.Station.Next.Text}" Command="{Binding Maker.Station.GoToNextCommand}" />
-            <TextBlock Classes="muted" Text="{Binding Maker.Station.MoreSteps}" VerticalAlignment="Center" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Maker.Station.CanBuild, FallbackValue=False}">
-            <PathIcon Classes="good" Data="{DynamicResource Icon.Good}" />
-            <TextBlock Classes="strong" Text="Ready to build" VerticalAlignment="Center" />
-            <TextBlock Classes="muted" Text="{Binding Maker.Station.Summary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Maker.Station.IsBuilt, FallbackValue=False}">
-            <PathIcon Classes="good" Data="{DynamicResource Icon.Good}" />
-            <TextBlock Classes="strong" Text="Built" VerticalAlignment="Center" />
-            <TextBlock Classes="muted" Text="It is in your stations." VerticalAlignment="Center" />
-          </StackPanel>
-        </Panel>
-      </DockPanel>
-    </Border>
-
-    <ContentControl Content="{Binding Maker.Station}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+    <ContentControl Grid.Row="2" Content="{Binding Maker.Station}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
       <ContentControl.ContentTemplate>
         <DataTemplate x:DataType="vm:StationEditor">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
@@ -232,5 +196,41 @@
         </DataTemplate>
       </ContentControl.ContentTemplate>
     </ContentControl>
-  </DockPanel>
+
+    <!-- The next step. It leads to the part where it is done; when nothing is left it is the button that builds, and then the one that updates the game. -->
+    <Border Grid.Row="3" Classes="bar" Margin="0,12,0,0">
+      <Grid ColumnDefinitions="*,Auto">
+        <Panel VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Maker.Station.HasNext, FallbackValue=False}">
+            <PathIcon Classes="warn" Data="{DynamicResource Icon.Circle}" />
+            <TextBlock Classes="strong" Text="Next" VerticalAlignment="Center" />
+            <Button Name="NextButton" Classes="link" d:Ui.Icon="{DynamicResource Icon.Forward}" Content="{Binding Maker.Station.Next.Text}" Command="{Binding Maker.Station.GoToNextCommand}" />
+            <TextBlock Classes="muted" Text="{Binding Maker.Station.MoreSteps}" VerticalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Maker.Station.CanBuild, FallbackValue=False}">
+            <PathIcon Classes="good" Data="{DynamicResource Icon.Good}" />
+            <TextBlock Classes="strong" Text="Ready to build" VerticalAlignment="Center" />
+            <TextBlock Classes="muted" Text="{Binding Maker.Station.Summary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Maker.Station.IsBuilt, FallbackValue=False}">
+            <PathIcon Classes="good" Data="{DynamicResource Icon.Good}" />
+            <TextBlock Classes="strong" Text="Built" VerticalAlignment="Center" />
+            <TextBlock Classes="muted" Text="It is in your stations." VerticalAlignment="Center" />
+          </StackPanel>
+        </Panel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
+          <Button Name="BuildButton" Classes="primary" d:Ui.Icon="{DynamicResource Icon.Build}" Content="{Binding Maker.Station.BuildText}" Command="{Binding Maker.Station.BuildCommand}"
+                  IsEnabled="{Binding Maker.Station.IsReady, FallbackValue=False}" IsVisible="{Binding !Maker.Station.IsBuilt, FallbackValue=True}" />
+          <Button Name="EditorUpdateButton" Classes="primary" d:Ui.Icon="{DynamicResource Icon.Update}" Content="{Binding UpdateText}" Command="{Binding UpdateCommand}" IsEnabled="{Binding IsIdle}">
+            <Button.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="Maker.Station.IsBuilt" FallbackValue="False" />
+                <Binding Path="CanUpdate" />
+              </MultiBinding>
+            </Button.IsVisible>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
 </UserControl>

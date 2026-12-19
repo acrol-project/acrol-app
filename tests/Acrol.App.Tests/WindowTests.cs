@@ -394,4 +394,75 @@ public sealed class WindowTests : IDisposable
             return true;
         }, CancellationToken.None);
     }
+
+    /// <summary>Tab walks through everything that can be used on the page, in reading order, and shows where it is.</summary>
+    [Fact]
+    public async Task Every_page_works_with_the_keyboard_alone()
+    {
+        using HeadlessUnitTestSession session = HeadlessUnitTestSession.StartNew(typeof(HeadlessApp));
+        await session.Dispatch(async () =>
+        {
+            Packs.Write(Stations, "one", "Night Drive FM");
+            var window = new MainWindow();
+            var model = new MainViewModel([new FakeBackend(Stations)], AppSettings.Load(Path.Combine(_root, "app.json")), new FakePlatform(), Path.Combine(_root, "projects"));
+            window.DataContext = model;
+            window.Show();
+            window.Activate();
+            await Until(() => model.Report != null && !model.IsReading);
+
+            List<Control> Walk()
+            {
+                var seen = new List<Control>();
+                for (int i = 0; i < 60; i++)
+                {
+                    window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+                    window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+                    Dispatcher.UIThread.RunJobs();
+                    if (window.FocusManager?.GetFocusedElement() is not Control now || seen.Contains(now)) break;
+                    seen.Add(now);
+                }
+                return seen;
+            }
+            void Reaches(string page, params string[] names)
+            {
+                List<Control> seen = Walk();
+                string[] found = [.. seen.Select(c => c.Name ?? AutomationProperties.GetName(c) ?? "").Where(n => n.Length > 0)];
+                foreach (string name in names) Assert.True(found.Contains(name), $"{page}: Tab does not reach {name}. It reaches {string.Join(", ", found)}");
+                Assert.Equal(names, found.Where(names.Contains));      // and in the order of reading
+                var reachable = window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled && b.Focusable).ToList();
+                Assert.All(reachable, b => Assert.True(seen.Contains(b), $"{page}: Tab does not reach {b.Name ?? AutomationProperties.GetName(b) ?? b.Content}"));
+            }
+
+            model.GoToCommand.Execute(Page.Stations);
+            Dispatcher.UIThread.RunJobs();
+            Reaches("Stations", "StationsTab", "SetupTab", "SettingsTab", "StoryModeButton", "AddButton", "NewStationButton", "MoreButton", "Night Drive FM", "UpdateButton");
+            Control row = window.GetVisualDescendants().OfType<Button>().First(b => AutomationProperties.GetName(b) == "Night Drive FM");
+            row.Focus(NavigationMethod.Tab);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(row.IsFocused && row.IsKeyboardFocusWithin);
+            Assert.NotNull(row.FocusAdorner);                           // the ring that shows where the keyboard is
+            Picture(window, "keyboard-row", all: true);
+
+            model.GoToCommand.Execute(Page.Setup);
+            Dispatcher.UIThread.RunJobs();
+            Reaches("Setup", "SetupTab", "CheckAgainButton");
+            model.GoToCommand.Execute(Page.Settings);
+            Dispatcher.UIThread.RunJobs();
+            Reaches("Settings", "SettingsTab", "StoryModeButton", "ChooseStationsButton", "ThemeBox");
+
+            // A question keeps the keyboard to itself: Enter says yes, Esc says no.
+            model.GoToCommand.Execute(Page.Stations);
+            _ = model.UpdateCommand.ExecuteAsync(null);
+            await Until(() => model.Dialog.IsOpen && model.Dialog.Yes != null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("YesButton", (window.FocusManager?.GetFocusedElement() as Control)?.Name);
+            Picture(window, "keyboard-question", all: true);
+            Assert.All(Walk(), c => Assert.Contains(c.Name, new[] { "NoButton", "YesButton", "ChangesButton" }));
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            await Until(() => !model.Dialog.IsOpen);
+
+            window.Close();
+            return true;
+        }, CancellationToken.None);
+    }
 }
