@@ -143,6 +143,10 @@
     <Style Selector="^:disabled">
       <Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" />
     </Style>
+    <!-- A row that opens nothing is still a row to read. -->
+    <Style Selector="^.row:disabled">
+      <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+    </Style>
     <Style Selector="^.primary:disabled">
       <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
     </Style>

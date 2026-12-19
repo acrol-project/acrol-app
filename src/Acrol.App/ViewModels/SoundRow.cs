@@ -21,7 +21,20 @@ public sealed partial class SoundList(string key, string prefix, string title, s
 
     [ObservableProperty] private bool _isShown;
 
-    public void CountChanged() => OnPropertyChanged(nameof(Header));
+    public bool HasRows => Rows.Count > 0;
+    public bool IsEmpty => Rows.Count == 0;
+    public string EmptyTitle => $"No {title.ToLowerInvariant()} yet";
+
+    /// <summary>What the two wide columns of its table hold.</summary>
+    public string ColumnOne => key == "tracks" ? "Title" : "File";
+    public string ColumnTwo => key switch { "tracks" => "Artist", "segments" => "Host", _ => "" };
+
+    public void CountChanged()
+    {
+        OnPropertyChanged(nameof(Header));
+        OnPropertyChanged(nameof(HasRows));
+        OnPropertyChanged(nameof(IsEmpty));
+    }
 }
 
 /// <summary>A song, a host clip, a jingle or an advert. Writes straight into its entry in station.json.</summary>
@@ -48,6 +61,9 @@ public sealed partial class SoundRow : ObservableObject
     public string File => (string?)Json["file"] ?? "";
     public string Name => Path.GetFileNameWithoutExtension(File);
 
+    /// <summary>What to call it in a message: a song by its title, anything else by its file.</summary>
+    public string Label => IsSong && Title.Length > 0 ? Title : Name;
+
     // These are not announced as changed while someone types: the text box knows what it holds.
     public string Title { get => Text("title"); set => SetText("title", value); }
     public string Artist { get => Text("artist"); set => SetText("artist", value); }
@@ -64,8 +80,21 @@ public sealed partial class SoundRow : ObservableObject
             if (number == 0) Json.Remove("gainDb");
             else Json["gainDb"] = number == decimal.Truncate(number) ? new JValue((int)number) : new JValue(number);
             _owner.Changed();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(VolumeSteps));
+            OnPropertyChanged(nameof(VolumeText));
+            OnPropertyChanged(nameof(HasVolume));
         }
     }
+
+    /// <summary>The volume as a slider has it.</summary>
+    public double VolumeSteps { get => (double)(Volume ?? 0); set => Volume = (decimal)Math.Round(value); }
+
+    public string VolumeText => (Volume ?? 0) switch { 0 => "0 dB", > 0 and var v => string.Create(CultureInfo.InvariantCulture, $"+{v:0.#} dB"), var v => string.Create(CultureInfo.InvariantCulture, $"{v:0.#} dB") };
+    public bool HasVolume => (Volume ?? 0) != 0;
+
+    [RelayCommand]
+    private void ResetVolume() => Volume = 0;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LengthText), nameof(Hint))]

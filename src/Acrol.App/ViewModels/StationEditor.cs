@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Acrol.App.Design;
 using Acrol.App.Making;
 using Acrol.Authoring;
 using Acrol.Core.Packs;
@@ -29,10 +30,10 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         (_maker, _project) = (maker, project);
         Lists =
         [
-            new SoundList("tracks", "song", "Songs", "Add songs", "Two or three are enough to try things out. Add more for a station you will keep, because songs repeat."),
-            new SoundList("segments", "clip", "Host clips", "Add host clips", "Someone talking. Clips play between songs, so make them fit anywhere."),
-            new SoundList("idents", "jingle", "Jingles", "Add jingles", "They say or sing the station's name. Make them at least three seconds long."),
-            new SoundList("ads", "ad", "Adverts", "Add adverts", "Your own adverts, played between songs.")
+            new SoundList("tracks", "song", "Songs", "Add songs", "Two or three are enough to try. Songs repeat, so add more for a station you keep."),
+            new SoundList("segments", "clip", "Host clips", "Add host clips", "Someone talking between songs. Make them fit anywhere."),
+            new SoundList("idents", "jingle", "Jingles", "Add jingles", "The station's name, said or sung. At least 3 seconds long."),
+            new SoundList("ads", "ad", "Adverts", "Add adverts", "Your own adverts, between songs.")
         ];
         foreach (SoundList list in Lists)
             foreach (JObject entry in project.Entries(list.Key)) list.Rows.Add(new SoundRow(this, list, entry) { Length = Built(entry) });
@@ -40,7 +41,63 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         _shown.IsShown = true;
         _logo = Existing("logo");
         _icon = Existing("logoMono");
+        Identity = new EditorSection("identity", "Identity");
+        Options = new EditorSection("options", "Options");
+        Sections = [Identity, .. Lists.Select(l => new EditorSection(l.Key, l.Title, l)), Options];
+        _current = Sections[project.Entries("tracks").Any() ? 1 : 0];     // a new station starts with its name and picture
+        ShowSection(_current);
     }
+
+    // The parts of a station, as the list at the left of the editor shows them.
+
+    public IReadOnlyList<EditorSection> Sections { get; }
+    public EditorSection Identity { get; }
+    public EditorSection Songs => Sections[1];
+    public EditorSection Clips => Sections[2];
+    public EditorSection Jingles => Sections[3];
+    public EditorSection Adverts => Sections[4];
+    public EditorSection Options { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OnIdentity), nameof(OnOptions), nameof(OnList))]
+    private EditorSection _current;
+
+    public bool OnIdentity => Current == Identity;
+    public bool OnOptions => Current == Options;
+    public bool OnList => Current.List != null;
+
+    [RelayCommand]
+    private void ShowSection(EditorSection section)
+    {
+        foreach (EditorSection s in Sections) s.IsCurrent = s == section;
+        Current = section;
+        if (section.List is not { } list) return;
+        foreach (SoundList l in Lists) l.IsShown = l == list;
+        Shown = list;
+    }
+
+    /// <summary>What is left to do before the station can be built, the first thing first. Each leads to its part.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Next), nameof(MoreSteps), nameof(HasMoreSteps), nameof(HasNext))]
+    private IReadOnlyList<NextStep> _steps = [];
+
+    public NextStep? Next => Steps.FirstOrDefault();
+    public bool HasNext => Steps.Count > 0;
+    public bool HasMoreSteps => Steps.Count > 1;
+    public string MoreSteps => Steps.Count > 1 ? $"and {Steps.Count - 1} more" : "";
+
+    [RelayCommand]
+    private void GoToNext() { if (Next is { } next) ShowSection(next.Section); }
+
+    /// <summary>Whether something changed since the station was built here. A change is in the game only once the station is built.</summary>
+    internal bool HasUnbuiltChanges { get; set; }
+
+    /// <summary>Whether the station was built just now, with nothing changed since: then the next thing to do is to update the game.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanBuild))]
+    private bool _isBuilt;
+
+    public bool CanBuild => IsReady && !IsBuilt;
 
     public IReadOnlyList<SoundList> Lists { get; }
     public string Folder => _project.Folder;
@@ -48,8 +105,8 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     /// <summary>Whether this is a copy of a finished station, opened from the stations to be changed and put back.</summary>
     public bool IsCopy => _project.CopyOf != null;
 
-    public string BuildText => IsCopy ? "Put in my stations" : "Build";
-    public static string CopyText => "This is a copy of a station from your stations. What you do not touch keeps its sound exactly as it is. When you are done, put it in your stations: it takes the place of the station you opened, and ACROL keeps that one so that you can go back.";
+    public string BuildText => "Build station";
+    public static string CopyText => "You are changing a copy. Building replaces the station; the original is kept.";
 
     /// <summary>The length that a finished sound came with. Nothing for the player's own files, which are measured.</summary>
     private static TimeSpan Built(JObject entry) =>
@@ -138,13 +195,17 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
 
     [ObservableProperty] private string _saveText = "";
     [ObservableProperty] private IReadOnlyList<string> _problems = [];
-    [ObservableProperty] private bool _isReady;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanBuild))]
+    private bool _isReady;
     [ObservableProperty] private string _summary = "";
 
     internal async void Changed()
     {
         int change = ++_changes;
         IsSaved = false;
+        HasUnbuiltChanges = true;
+        IsBuilt = false;
         SaveText = "Saving";
         try { await Task.Delay(SaveDelay, _closed.Token); }
         catch (OperationCanceledException) { return; }
@@ -162,7 +223,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
             _pictures.Clear();
             _project.Save();
             IsSaved = true;
-            SaveText = "Every change is saved";
+            SaveText = "Saved";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -182,31 +243,43 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
 
     private void ShowProblems(IReadOnlyList<Diagnostic> found)
     {
-        var station = new List<string>();
+        var station = new List<NextStep>();
         var rows = new Dictionary<SoundRow, string>();
         foreach (Diagnostic d in found.Where(d => d.Severity == Severity.Error))
         {
             Match place = Regex.Match(d.Path, @"^(\w+)\[(\d+)\]\.?(.*)$");
             SoundRow? row = place.Success ? Lists.FirstOrDefault(l => l.Key == place.Groups[1].Value)?.Rows.ElementAtOrDefault(int.Parse(place.Groups[2].Value)) : null;
-            if (row == null) station.Add(Explain(d));
+            if (row == null) station.Add(new NextStep(Explain(d), SectionOf(d.Path)));
             else rows.TryAdd(row, Explain(d, row, place.Groups[3].Value));
         }
         foreach (SoundList list in Lists)
         {
             foreach (SoundRow row in list.Rows) row.Problem = rows.GetValueOrDefault(row);
             int bad = list.Rows.Count(r => r.Problem != null);
-            if (bad > 0) station.Add($"{list.Title}: {bad} of {list.Rows.Count} need a look.");
+            if (bad > 0) station.Add(new NextStep($"{list.Title}: {bad} of {list.Rows.Count} need a look.", Sections.First(s => s.List == list)));
         }
-        Problems = station.Distinct().ToList();
+        Steps = station.DistinctBy(s => s.Text).OrderBy(s => Sections.ToList().IndexOf(s.Section)).ToList();
+        Problems = station.Select(s => s.Text).Distinct().ToList();
         IsReady = Problems.Count == 0;
+        foreach (EditorSection section in Sections)
+            section.Mark = Steps.Any(s => s.Section == section) ? SectionMark.Problem
+                : section == Identity || section.List is { Rows.Count: > 0 } ? SectionMark.Done : SectionMark.None;
         Sum();
     }
+
+    /// <summary>The part of the editor in which something about the station as a whole is put right.</summary>
+    private EditorSection SectionOf(string path) => Regex.Match(path, @"^\w+").Value switch
+    {
+        "name" or "logo" or "logoMono" or "logoSmall" or "frequency" or "genre" or "tagline" or "" => Identity,
+        var key when Sections.FirstOrDefault(s => s.Key == key) is { } list => list,
+        _ => Options
+    };
 
     private void Sum()
     {
         TimeSpan music = Lists[0].Rows.Aggregate(TimeSpan.Zero, (sum, r) => sum + r.Length);
         int songs = Lists[0].Rows.Count;
-        Summary = !IsReady ? "Still to do" : $"{(IsCopy ? "Ready for your stations" : "Ready to build")}: {songs} {(songs == 1 ? "song" : "songs")}" + (music == default ? "." : $", {SoundRow.Minutes(music)} of music.");
+        Summary = $"{songs} {(songs == 1 ? "song" : "songs")}" + (music == default ? "" : $", {SoundRow.Minutes(music)} of music");
     }
 
     private static string Explain(Diagnostic d) => d.Path switch
@@ -351,12 +424,12 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     public bool CanRemoveAll => Shown.Key != "tracks" && Shown.Rows.Count > 0;
 
     [RelayCommand]
-    private async Task RemoveAll()
+    private void RemoveAll()
     {
         SoundList list = Shown;
         if (_maker.Dialog.IsOpen || list.Key == "tracks" || list.Rows.Count == 0) return;
-        if (!await _maker.Dialog.Ask($"Remove all {list.Title.ToLowerInvariant()}?", $"All {list.Rows.Count} are taken out of the station. Their files stay in its folder.", "Remove all")) return;
-        foreach (SoundRow row in list.Rows.ToList()) Remove(row);
+        List<Action> back = list.Rows.ToList().Select(Take).Reverse().ToList();        // the last one out goes back in first
+        _maker.Toasts.Show($"All {list.Title.ToLowerInvariant()} removed", "Undo", () => { foreach (Action put in back) put(); });
     }
 
     [RelayCommand]
@@ -443,11 +516,41 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     /// <summary>Takes a sound out of the station. Its file stays in the folder, where the app may not be the only one using it.</summary>
     internal void Remove(SoundRow row)
     {
+        Action back = Take(row);
+        _maker.Toasts.Show($"{row.Label} removed", "Undo", back);
+    }
+
+    /// <returns>Puts it back where it was.</returns>
+    private Action Take(SoundRow row)
+    {
+        SoundList list = row.List;
+        int place = list.Rows.IndexOf(row);
+        string? hostId = row.IsClip ? (string?)row.Json["host"] : null;
+        JObject? host = Host(hostId);
         if (_playing == row) StopPlaying();
         if (row.IsClip) SetHost(row.Json, "");
-        _project.Remove(row.List.Key, row.Json);
-        row.List.Rows.Remove(row);
-        row.List.CountChanged();
+        _project.Remove(list.Key, row.Json);
+        list.Rows.Remove(row);
+        Counted(list);
+        return () =>
+        {
+            if (_closed.IsCancellationRequested || list.Rows.Contains(row)) return;
+            if (_project.Json[list.Key] is not JArray entries) _project.Json[list.Key] = entries = [];
+            int at = Math.Min(place, list.Rows.Count);
+            entries.Insert(Math.Min(at, entries.Count), row.Json);
+            list.Rows.Insert(at, row);
+            if (host != null)
+            {
+                if (Host(hostId) == null) _project.Add("hosts", host);      // the very host it had, not a new one of the same name
+                row.Json["host"] = hostId;
+            }
+            Counted(list);
+        };
+    }
+
+    private void Counted(SoundList list)
+    {
+        list.CountChanged();
         OnPropertyChanged(nameof(CanRemoveAll));
         Changed();
     }

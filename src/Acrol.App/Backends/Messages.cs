@@ -16,7 +16,9 @@ public sealed record StationStatus(string Id, string Name, string State, int? Pl
 
 public sealed record BrokenPack(string File, string Message);
 
-public sealed record SetupCheck(string Code, string Title, bool? Ok, bool BlocksSync, string Message, SetupOption? Choose, IReadOnlyList<SetupLink> Links);
+/// <param name="Message">One short sentence: what it is, or what was found.</param>
+/// <param name="Detail">How to do it, when there is more to say. Backends of before 0.5 have none.</param>
+public sealed record SetupCheck(string Code, string Title, bool? Ok, bool BlocksSync, string Message, SetupOption? Choose, IReadOnlyList<SetupLink> Links, string? Detail = null);
 
 /// <param name="Shared">Whether the choice holds for all games of the backend.</param>
 public sealed record SetupOption(string Option, string Label, string? File, bool Shared = false);

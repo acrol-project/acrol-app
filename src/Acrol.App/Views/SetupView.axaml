@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Acrol.App.ViewModels" xmlns:d="using:Acrol.App.Design"
+             x:Class="Acrol.App.Views.SetupView" x:DataType="vm:MainViewModel">
+  <!-- What the game needs, as a list to tick off. What is left to do is unfolded; what is done is one line. -->
+  <DockPanel>
+    <d:PageHeader DockPanel.Dock="Top" Title="Setup" Note="{Binding SetupProgress}">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Classes="subtle" d:Ui.Icon="{DynamicResource Icon.FolderOpen}" Content="Game folder" Command="{Binding ShowGameFolderCommand}"
+                IsVisible="{Binding GameFolder, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button Name="CheckAgainButton" d:Ui.Icon="{DynamicResource Icon.Refresh}" Content="Check again" Command="{Binding RefreshCommand}" IsEnabled="{Binding IsIdle}" />
+      </StackPanel>
+    </d:PageHeader>
+    <TextBlock DockPanel.Dock="Top" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,12" Text="Others make these programs. You install them; ACROL only checks." />
+    <ScrollViewer>
+      <StackPanel>
+        <ItemsControl ItemsSource="{Binding Checks}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CheckRow">
+              <Border Classes="row">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                  <Panel VerticalAlignment="Top" Margin="0,8,0,0">
+                    <PathIcon Classes="large good" Data="{DynamicResource Icon.Good}" IsVisible="{Binding IsOk}" />
+                    <PathIcon Classes="large bad" Data="{DynamicResource Icon.Error}" IsVisible="{Binding IsMissing}" />
+                    <PathIcon Classes="large warn" Data="{DynamicResource Icon.Circle}" IsVisible="{Binding IsOpen}" />
+                  </Panel>
+                  <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Classes="strong" Text="{Binding Title}" TextWrapping="Wrap" />
+                    <TextBlock Classes="muted" Text="{Binding Message}" TextWrapping="Wrap" />
+                    <StackPanel Spacing="8" Margin="0,4,0,0" IsVisible="{Binding IsExpanded}">
+                      <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" IsVisible="{Binding HasDetail}" />
+                      <WrapPanel ItemSpacing="8" LineSpacing="8">
+                        <Button d:Ui.Icon="{DynamicResource Icon.Folder}" Content="{Binding ChooseText}" Command="{Binding ChooseCommand}" IsVisible="{Binding HasChoice}" />
+                        <ItemsControl ItemsSource="{Binding Links}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:LinkRow">
+                              <Button Classes="link" d:Ui.Icon="{DynamicResource Icon.OpenOutside}" Content="{Binding Text}" Command="{Binding Command}" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <CheckBox Content="Done" IsChecked="{Binding Ticked}" IsVisible="{Binding CanTick}" />
+                      </WrapPanel>
+                    </StackPanel>
+                  </StackPanel>
+                  <Panel Grid.Column="2" VerticalAlignment="Top" IsVisible="{Binding HasMore}">
+                    <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.ChevronDown}" d:Ui.Hint="Show how" Command="{Binding ToggleCommand}" IsVisible="{Binding !IsExpanded}" />
+                    <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.ChevronUp}" d:Ui.Hint="Hide" Command="{Binding ToggleCommand}" IsVisible="{Binding IsExpanded}" />
+                  </Panel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding MissingGames}" Margin="0,12,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MissingGameRow">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="0,4">
+                <PathIcon Classes="large muted" Data="{DynamicResource Icon.Game}" />
+                <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button Grid.Column="2" Classes="subtle" d:Ui.Icon="{DynamicResource Icon.Folder}" Content="Choose folder" Command="{Binding ChooseCommand}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

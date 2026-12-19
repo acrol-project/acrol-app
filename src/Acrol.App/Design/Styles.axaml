@@ -133,6 +133,12 @@
     <Setter Property="CornerRadius" Value="{DynamicResource Radius.Pill}" />
   </Style>
 
+  <!-- A value in a table that is no longer what it is by default, such as a volume. -->
+  <Style Selector="Button.changed">
+    <Setter Property="Foreground" Value="{DynamicResource Accent.Text}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
   <!-- A text box in a table: looks like text until you point at it or type in it. -->
   <Style Selector="TextBox.inline">
     <Setter Property="Background" Value="Transparent" />

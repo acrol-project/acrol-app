@@ -74,7 +74,6 @@ public sealed class MakerTests : IDisposable
         var model = new MainViewModel([_backend], AppSettings.Load(Path.Combine(_root, "app.json")), _platform, Projects);
         await model.Refresh();
         await model.Maker.Look();
-        model.GoToCommand.Execute(Page.Maker);
         return model;
     }
 
@@ -197,15 +196,15 @@ public sealed class MakerTests : IDisposable
         station.GameNews = true;
         await station.Flush();
         Assert.Empty(station.Problems);
-        Assert.StartsWith("Ready to build: 2 songs, 0:08", station.Summary);
+        Assert.StartsWith("2 songs, 0:08", station.Summary);
 
         Task build = station.BuildCommand.ExecuteAsync(null);
-        told = await Answer(model, "Été FM is ready", yes: true);
+        told = await Answer(model, "Été FM is built", yes: true);
         await build;
         Assert.Contains("Shorter than 3 seconds", told);
         StationRow row = Assert.Single(model.Stations);
-        Assert.Equal(("Été FM", "New", "2 songs, 1 host clip, 1 jingle"), (row.Name, row.StateText, row.Details));
-        Assert.Equal(Page.Stations, model.Page);
+        Assert.Equal(("Été FM", "To add", "2 songs, 1 host clip, 1 jingle"), (row.Name, row.StateText, row.Details));
+        Assert.Equal((Page.Editor, true), (model.Page, station.IsBuilt));
 
         StationPack pack = PackLoader.Load(Path.Combine(Stations, "ete-fm.radiopack")).Pack!;
         Assert.Equal(("Les Autres", -2.0, 2021), (pack.Tracks[1].Artist, pack.Tracks[1].GainDb, pack.Tracks[1].Year));
@@ -213,7 +212,7 @@ public sealed class MakerTests : IDisposable
 
         // Building again replaces both files, without asking twice.
         build = station.BuildCommand.ExecuteAsync(null);
-        await Answer(model, "Été FM is ready", yes: true);
+        await Answer(model, "Été FM is built", yes: true);
         await build;
         Assert.Single(Directory.GetFiles(Stations));
     }
@@ -239,7 +238,7 @@ public sealed class MakerTests : IDisposable
         await model.Drop([folder]);
         StationEditor station = model.Maker.Station!;
         Assert.True(station.IsReady, string.Join("\n", station.Problems));
-        Assert.Equal(Page.Maker, model.Page);
+        Assert.Equal(Page.Editor, model.Page);
         model.Maker.CloseStation();
         Assert.Equal(before, File.ReadAllText(manifest));       // only looking changes nothing
 

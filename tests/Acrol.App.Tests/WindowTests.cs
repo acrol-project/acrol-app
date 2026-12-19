@@ -1,7 +1,9 @@
 using Acrol.App.Backends;
 using Acrol.App.ViewModels;
 using Acrol.App.Views;
+using Acrol.App.Design;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -27,24 +29,52 @@ public sealed class WindowTests : IDisposable
     private string Stations => Path.Combine(_root, "stations");
     public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true); }
 
-    private static void Picture(Window window, string name)
+    /// <summary>Checks what every screen must hold to, and saves a picture of it: light and dark, and at the smallest size the window can have.</summary>
+    private static void Picture(Window window, string name, bool all = false)
     {
         Dispatcher.UIThread.RunJobs();
-        using var frame = window.CaptureRenderedFrame();
-        Assert.NotNull(frame);
-        if (Environment.GetEnvironmentVariable("ACROL_SCREENSHOTS") is { Length: > 0 } folder) frame.Save(Path.Combine(folder, name + ".png"), new PngBitmapEncoderOptions());
+        DesignTests.EveryIconButtonHasAName(window);
+        string? folder = Environment.GetEnvironmentVariable("ACROL_SCREENSHOTS") is { Length: > 0 } f ? f : null;
+        void Save(string suffix)
+        {
+            Dispatcher.UIThread.RunJobs();
+            using var frame = window.CaptureRenderedFrame();
+            Assert.NotNull(frame);
+            if (folder != null) frame.Save(Path.Combine(folder, name + suffix + ".png"), new PngBitmapEncoderOptions());
+        }
+        Save("");
+        if (!all) return;
+        Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
+        Save("-dark");
+        Application.Current.RequestedThemeVariant = ThemeVariant.Light;
+        (double width, double height) = (window.Width, window.Height);
+        (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
+        Save("-small");
+        (window.Width, window.Height) = (width, height);
+        Dispatcher.UIThread.RunJobs();
     }
 
-    private static void Click(Window window, string name)
+    private static void Click(Window window, Button button, string name)
     {
-        Dispatcher.UIThread.RunJobs();
-        Button button = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
         Assert.True(button.IsEffectivelyVisible && button.IsEffectivelyEnabled, $"{name} cannot be clicked");
         Point middle = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
         window.MouseMove(middle);
         window.MouseDown(middle, MouseButton.Left);
         window.MouseUp(middle, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void Click(Window window, string name)
+    {
+        Dispatcher.UIThread.RunJobs();
+        Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name), name);
+    }
+
+    /// <summary>Clicks the button that a screen reader would call by this name: an icon button, or the row of a station.</summary>
+    private static void ClickCalled(Window window, string name)
+    {
+        Dispatcher.UIThread.RunJobs();
+        Click(window, window.GetVisualDescendants().OfType<Button>().First(b => AutomationProperties.GetName(b) == name && b.IsEffectivelyVisible), name);
     }
 
     private static async Task Until(Func<bool> condition, int seconds = 15)
@@ -61,6 +91,7 @@ public sealed class WindowTests : IDisposable
         {
             Packs.Write(Stations, "one", "Night Drive FM");
             Packs.Write(Stations, "two", "The longest station name that is allowed");
+            File.WriteAllText(Path.Combine(Stations, "broken.radiopack"), "not a station");
             var backend = new FakeBackend(Stations)
             {
                 LoaderFound = false,
@@ -74,21 +105,31 @@ public sealed class WindowTests : IDisposable
             window.Show();
             window.Activate();
             await Until(() => model.Report != null && !model.IsReading);
-            Assert.Equal(Page.Setup, model.Page);
-            Picture(window, "setup");
+            Assert.Equal((Page.Setup, "2 of 4 ready"), (model.Page, model.SetupProgress));
+            Picture(window, "setup", all: true);
             Click(window, "SettingsTab");
             Assert.True(model.OnSettings);
-            Picture(window, "settings");
+            Picture(window, "settings", all: true);
             Click(window, "StationsTab");
-            Picture(window, "stations");
+            Picture(window, "stations-unusable");
+            File.Delete(Path.Combine(Stations, "broken.radiopack"));
+            await model.Refresh();
+            Picture(window, "stations", all: true);
 
-            Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
-            Picture(window, "stations-dark");
-            Application.Current.RequestedThemeVariant = ThemeVariant.Light;
+            // Back goes to where you were, with the keyboard as with the mouse.
+            window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.Alt);
+            Assert.True(model.OnSettings);
+            model.BackCommand.Execute(null);
+            Assert.True(model.OnSetup);
+            Click(window, "StationsTab");
 
             Click(window, "UpdateButton");
             await Until(() => model.Dialog.IsOpen && !model.Dialog.IsWaiting);
-            Picture(window, "question");
+            Assert.Equal(["Story Mode only.", "Something to know."], model.Dialog.Warnings);       // the rule of the game, every time it is changed
+            Picture(window, "question", all: true);
+            Click(window, "ChangesButton");
+            Assert.True(model.Dialog.ShowsChanges);
+            Picture(window, "question-files");
             Click(window, "NoButton");
             await Until(() => model.IsIdle && !model.IsReading && !model.Dialog.IsOpen);
             Assert.Equal(2, backend.InGame.Count);
@@ -110,6 +151,7 @@ public sealed class WindowTests : IDisposable
             Click(window, "YesButton");
             await Until(() => !model.Dialog.IsOpen);
             Assert.Equal(["one", "two"], backend.InGame.Keys.Order());
+            Picture(window, "stations-current");
 
             backend.Error = "The state file is damaged.";
             await model.Refresh();
@@ -137,6 +179,7 @@ public sealed class WindowTests : IDisposable
             window.Activate();
             await Until(() => model.Report != null && !model.IsReading);
             model.Page = Page.Stations;
+            Picture(window, "stations-empty", all: true);
 
             using var files = new DataTransfer();
             files.Add(DataTransferItem.CreateFile(await window.StorageProvider.TryGetFileFromPathAsync(new Uri(Packs.Write(downloads, "one", "One FM")))));
@@ -144,10 +187,14 @@ public sealed class WindowTests : IDisposable
             var middle = new Point(window.Bounds.Width / 2, window.Bounds.Height / 2);
             window.DragDrop(middle, RawDragEventType.DragEnter, files, DragDropEffects.Copy);
             window.DragDrop(middle, RawDragEventType.DragOver, files, DragDropEffects.Copy);
-            Assert.True(model.IsReading);
+            Assert.True(model.IsReading && model.IsDragging);
+            Picture(window, "stations-dragging");
             window.DragDrop(middle, RawDragEventType.Drop, files, DragDropEffects.Copy);
+            Assert.False(model.IsDragging);
             await Until(() => model.Stations.Count == 1);
             await look;
+            Assert.Equal("One FM added", model.Toasts.Current?.Text);
+            Picture(window, "stations-added");
 
             platform.Packs.Add(Packs.Write(downloads, "two", "Two FM"));
             await Until(() => !model.IsReading);
@@ -160,6 +207,7 @@ public sealed class WindowTests : IDisposable
         }, CancellationToken.None);
     }
 
+    /// <summary>From nothing to a station that waits for the game, following what the bar at the bottom says comes next.</summary>
     [FfmpegFact]
     public async Task A_station_is_made_with_the_mouse()
     {
@@ -175,31 +223,34 @@ public sealed class WindowTests : IDisposable
             window.Show();
             window.Activate();
             await Until(() => model.Report != null && !model.IsReading && model.Maker.CanWork);
-            Click(window, "MakerTab");
-            Picture(window, "maker-list");
-
-            window.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "NewNameBox").Focus();
+            model.Page = Page.Stations;
+            Click(window, "NewStationButton");
+            Assert.True(model.Maker.IsNaming);
+            TextBox name = window.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "NewNameBox");
+            Assert.True(name.IsFocused);        // it can be typed at once
             window.KeyTextInput("Night Drive FM");
+            Picture(window, "stations-naming");
             Click(window, "CreateButton");
-            await Until(() => model.Maker.Station?.Problems.Count == 2);
+            await Until(() => model.OnEditor && model.Maker.Station?.Problems.Count == 2);
             StationEditor station = model.Maker.Station!;
-            Picture(window, "maker-new");
+            Assert.Equal((station.Identity, "Choose a picture for the logo.", "and 1 more"), (station.Current, station.Next!.Text, station.MoreSteps));
+            Picture(window, "editor-new", all: true);
 
-            platform.Files.AddRange([Samples.Sound(music, "one.mp3", "Midnight Road", "The Examples"), Samples.Sound(music, "two.flac", "No Artist Yet", "")]);
-            Click(window, "AddSoundsButton");
-            await Until(() => station.Lists[0].Rows.Count == 2 && !model.Dialog.IsOpen && station.Problems.Count == 2);
-            platform.Files.Clear();
             platform.Files.Add(Samples.Picture(music, "cover.png", 800, 600, SkiaSharp.SKColors.MidnightBlue, SkiaSharp.SKColors.Gold));
             Click(window, "LogoButton");
             await Until(() => station.Icon != null && station.Problems.Count == 1);
-            Picture(window, "maker-station");
-            Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
-            Picture(window, "maker-station-dark");
-            Application.Current.RequestedThemeVariant = ThemeVariant.Light;
+            Picture(window, "editor-identity", all: true);
 
-            Click(window, "AdjustButton");
-            Picture(window, "maker-adjust");
-            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            // The bar leads to what is left.
+            Click(window, "NextButton");
+            Assert.Equal(station.Songs, station.Current);
+            Picture(window, "editor-songs-empty");
+            platform.Files.Clear();
+            platform.Files.AddRange([Samples.Sound(music, "one.mp3", "Midnight Road", "The Examples"), Samples.Sound(music, "two.flac", "No Artist Yet", "")]);
+            Click(window, "AddFirstButton");
+            await Until(() => station.Lists[0].Rows.Count == 2 && !model.Dialog.IsOpen && station.Problems.Count == 1);
+            Assert.Equal((SectionMark.Done, SectionMark.Problem, SectionMark.None), (station.Identity.Mark, station.Songs.Mark, station.Clips.Mark));
+            Picture(window, "editor-songs", all: true);
 
             // Typing goes through the box, spaces included.
             TextBox artist = window.GetVisualDescendants().OfType<TextBox>().Last(b => b.PlaceholderText == "Artist");
@@ -208,23 +259,38 @@ public sealed class WindowTests : IDisposable
             window.KeyTextInput("Band");
             await Until(() => station.IsReady);
             Assert.Equal(("Some Band", "Some Band"), (artist.Text, station.Lists[0].Rows[1].Artist));
+            station.Lists[0].Rows[0].Volume = -3;
+            Picture(window, "editor-ready");
+            Click(window, "OptionsSection");
+            Assert.True(station.OnOptions);
+            Picture(window, "editor-options");
 
+            // Built, it is in the stations, and the same place offers the game.
             Click(window, "BuildButton");
+            await Until(() => station.IsBuilt && model.Stations.Count == 1 && !model.Dialog.IsOpen && !model.IsReading, seconds: 60);
+            Assert.True(model.OnEditor);
+            Picture(window, "editor-built");
+            Click(window, "EditorUpdateButton");
             await Until(() => model.Dialog.IsOpen && !model.Dialog.IsWaiting);
-            Picture(window, "maker-done");
-            Click(window, "YesButton");
-            await Until(() => model.OnStations && model.Stations.Count == 1);
-            Picture(window, "maker-added");
+            Click(window, "NoButton");
+            await Until(() => model.IsIdle && !model.Dialog.IsOpen);
 
-            // Closing the window saves what was typed a moment ago.
+            // Leaving saves what was typed a moment ago, and says that the station in the list is not that new yet.
             station.Genre = "Synth";
-            window.Close();
+            ClickCalled(window, "Back");
+            Assert.True(model.OnStations && model.Maker.Station == null);
             Assert.Contains("Synth", File.ReadAllText(Path.Combine(station.Folder, "station.json")));
+            Assert.Equal(("Night Drive FM: saved, not built yet", "Open"), (model.Toasts.Current!.Text, model.Toasts.Current.ActionText));
+            Assert.Equal((1, 0), (model.Rows.Count, model.Drafts.Count));
+            Picture(window, "stations-built");
+            Click(window, "ToastButton");
+            await Until(() => model.OnEditor && model.Maker.Station != null);
+            window.Close();
             return true;
         }, CancellationToken.None);
     }
 
-    /// <summary>The buttons of a station's row, and the station maker on a computer without ffmpeg.</summary>
+    /// <summary>The row of a station, what its menu does, and the editor on a computer without ffmpeg.</summary>
     [Fact]
     public async Task A_station_is_changed_and_restored_with_the_mouse()
     {
@@ -244,38 +310,37 @@ public sealed class WindowTests : IDisposable
             await Until(() => model.Report != null && !model.IsReading && model.Stations.Count == 2);
             model.Page = Page.Stations;
 
-            void ClickRow(string text)
-            {
-                Dispatcher.UIThread.RunJobs();
-                Button button = window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == text && b.IsEffectivelyVisible);
-                Point middle = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
-                window.MouseMove(middle);
-                window.MouseDown(middle, MouseButton.Left);
-                window.MouseUp(middle, MouseButton.Left);
-                Dispatcher.UIThread.RunJobs();
-            }
-
-            ClickRow("Edit");
-            await Until(() => model.OnMaker && model.Maker.Station is { IsReady: true } && !model.Dialog.IsOpen);
+            ClickCalled(window, "Night Drive FM");      // the row opens the station
+            await Until(() => model.OnEditor && model.Maker.Station is { IsReady: true } && !model.Dialog.IsOpen);
             StationEditor station = model.Maker.Station!;
-            Assert.True(station.IsCopy);
-            Picture(window, "edit-copy");
+            Assert.True(station.IsCopy && station.Current == station.Songs);
+            Picture(window, "edit-copy", all: true);
 
-            station.ShowListCommand.Execute(station.Lists[3]);
-            Click(window, "RemoveAllButton");
-            await Until(() => model.Dialog.IsOpen);
-            Picture(window, "edit-remove-all");
-            Click(window, "YesButton");
-            await Until(() => station.Lists[3].Rows.Count == 0 && !model.Dialog.IsOpen);
-            Click(window, "AddSoundsButton");       // nothing to pick, so nothing to say
+            Click(window, "ClipsSection");
+            Picture(window, "edit-clips");
+            Click(window, "AdvertsSection");
+            Assert.Equal(station.Lists[3], station.Shown);
+            station.RemoveAllCommand.Execute(null);
+            Assert.Empty(station.Lists[3].Rows);
+            Picture(window, "edit-removed-all");
+            Click(window, "ToastButton");       // Undo
+            Assert.Equal((2, false), (station.Lists[3].Rows.Count, model.Toasts.IsOpen));
+            ClickCalled(window, "Remove");
+            Assert.Equal(("Undo", 1), (model.Toasts.Current!.ActionText, station.Lists[3].Rows.Count));
+            station.RemoveAllCommand.Execute(null);
+            Click(window, "AddFirstButton");       // nothing to pick, so nothing to say
+            Assert.False(model.Dialog.IsOpen);
             Picture(window, "edit-no-adverts");
             await station.Flush();
 
             Click(window, "BuildButton");
-            await Until(() => model.OnStations && model.Stations.Any(s => s.CanRestore) && !model.IsReading);
-            Picture(window, "edit-put-back");
+            await Until(() => station.IsBuilt && model.Stations.Any(s => s.CanRestore) && !model.IsReading);
+            Picture(window, "edit-built");
+            ClickCalled(window, "Back");
+            Assert.True(model.OnStations);
+            Picture(window, "edit-put-back", all: true);
 
-            ClickRow("Restore original");
+            model.Stations.Single(s => s.CanRestore).RestoreCommand!.Execute(null);
             await Until(() => model.Dialog.IsOpen && !model.Dialog.IsWaiting);
             Picture(window, "edit-restore");
             Click(window, "YesButton");
@@ -312,16 +377,19 @@ public sealed class WindowTests : IDisposable
             StationEditor station = model.Maker.Station!;
             await Until(() => station.Lists.SelectMany(l => l.Rows).All(r => r.LengthText != ""));
             Assert.True(station.IsReady, string.Join("\n", station.Problems));
-            Picture(window, "real-songs");
-            station.ShowListCommand.Execute(station.Lists[1]);
+            Picture(window, "real-songs", all: true);
+            Click(window, "ClipsSection");
             Picture(window, "real-clips");
+            Click(window, "IdentitySection");
             station.IconLevel = 0.55;
+            Picture(window, "real-identity", all: true);
             Click(window, "BuildButton");
-            await Until(() => model.Dialog.IsOpen && !model.Dialog.IsWaiting, seconds: 120);
-            Picture(window, "real-done");
-            Click(window, "YesButton");
-            await Until(() => model.Stations.Count == 1);
-            Picture(window, "real-added");
+            await Until(() => (station.IsBuilt || model.Dialog.IsOpen && !model.Dialog.IsWaiting) && !model.IsReading, seconds: 120);
+            if (model.Dialog.IsOpen) Click(window, "YesButton");
+            await Until(() => station.IsBuilt && model.Stations.Count == 1);
+            Picture(window, "real-built");
+            ClickCalled(window, "Back");
+            Picture(window, "real-added", all: true);
             window.Close();
             return true;
         }, CancellationToken.None);

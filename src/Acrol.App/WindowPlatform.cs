@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Acrol.Core;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Styling;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Microsoft.VisualBasic.FileIO;
@@ -47,7 +49,17 @@ public sealed class WindowPlatform(Window window) : IPlatform
         if (Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) && uri.Scheme is "https" or "http") Process.Start(new ProcessStartInfo(uri!.AbsoluteUri) { UseShellExecute = true })?.Dispose();
     }
 
-    public void Show(string path) => Process.Start("explorer.exe", [path]).Dispose();
+    public void Show(string path)
+    {
+        // A file is shown selected in its folder. Opening it would start whatever program Windows has for it.
+        if (File.Exists(path)) Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\""))?.Dispose();
+        else Process.Start("explorer.exe", [path]).Dispose();
+    }
+
+    public void SetTheme(string? theme)
+    {
+        if (Application.Current is { } app) app.RequestedThemeVariant = theme switch { "light" => ThemeVariant.Light, "dark" => ThemeVariant.Dark, _ => ThemeVariant.Default };
+    }
 
     public async Task Copy(string text)
     {

@@ -14,8 +14,38 @@ public sealed partial class Dialog : ObservableObject
     [ObservableProperty] private string _text = "";
     [ObservableProperty] private string? _yes;
     [ObservableProperty] private string? _no;
-    [ObservableProperty] private IReadOnlyList<PlannedChange> _changes = [];
-    [ObservableProperty] private IReadOnlyList<string> _warnings = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChanges))]
+    private IReadOnlyList<PlannedChange> _changes = [];
+
+    public bool HasChanges => Changes.Count > 0;
+
+    /// <summary>What the changes amount to, such as "3 files will be written". The list itself is folded under it.</summary>
+    [ObservableProperty] private string _changesTitle = "";
+
+    /// <summary>Whether the list of changes is unfolded.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChangesToggleText))]
+    private bool _showsChanges;
+
+    public string ChangesToggleText => ShowsChanges ? "Hide" : "Show";
+
+    [RelayCommand]
+    private void ToggleChanges() => ShowsChanges = !ShowsChanges;
+
+    /// <summary>Things to know that are no warning.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNotes))]
+    private IReadOnlyList<string> _notes = [];
+
+    public bool HasNotes => Notes.Count > 0;
+    public bool HasWarnings => Warnings.Count > 0;
+
+    /// <summary>Whether a yes removes something. The button then looks the part.</summary>
+    [ObservableProperty] private bool _isDanger;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWarnings))]
+    private IReadOnlyList<string> _warnings = [];
     [ObservableProperty] private bool _isWaiting;
 
     /// <summary>Whether Windows asks for an administrator after a yes. The button then has the usual shield.</summary>
@@ -33,9 +63,10 @@ public sealed partial class Dialog : ObservableObject
 
     /// <summary>Shows something and waits for an answer.</summary>
     /// <param name="no">Null when there is nothing to choose.</param>
-    public async Task<bool> Ask(string title, string text, string yes, string? no = "Cancel", IReadOnlyList<PlannedChange>? changes = null, IReadOnlyList<string>? warnings = null, bool needsPermission = false)
+    public async Task<bool> Ask(string title, string text, string yes, string? no = "Cancel", IReadOnlyList<PlannedChange>? changes = null, IReadOnlyList<string>? warnings = null, bool needsPermission = false,
+        bool danger = false, string? changesTitle = null, IReadOnlyList<string>? notes = null)
     {
-        NeedsPermission = needsPermission;
+        (NeedsPermission, IsDanger, ChangesTitle, Notes, ShowsChanges) = (needsPermission, danger, changesTitle ?? "", notes ?? [], false);
         (Title, Text, Yes, No, Changes, Warnings, IsWaiting, Stop) = (title, text, yes, no, changes ?? [], warnings ?? [], false, null);
         _answer = new TaskCompletionSource<bool>();
         IsOpen = true;
@@ -50,6 +81,7 @@ public sealed partial class Dialog : ObservableObject
     public void Wait(string title, string text, double progress, Action? stop = null)
     {
         (Title, Text, Yes, No, Changes, Warnings, IsWaiting, Progress, Stop) = (title, text, null, null, [], [], true, progress, stop);
+        (IsDanger, Notes) = (false, []);
         IsOpen = true;
     }
 

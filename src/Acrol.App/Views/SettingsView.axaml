@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Acrol.App.ViewModels" xmlns:d="using:Acrol.App.Design"
+             x:Class="Acrol.App.Views.SettingsView" x:DataType="vm:MainViewModel">
+  <!-- One card for each thing that can be set, with its name as a heading. -->
+  <DockPanel>
+    <d:PageHeader DockPanel.Dock="Top" Title="Settings" />
+    <ScrollViewer>
+      <StackPanel Spacing="12" Margin="0,0,12,0">
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="heading" Text="Stations folder" />
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+              <TextBlock Text="{Binding StationsFolder}" TextTrimming="PathSegmentEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding StationsFolder}" />
+              <Button Grid.Column="1" Classes="subtle" d:Ui.Icon="{DynamicResource Icon.FolderOpen}" Content="Show" Command="{Binding ShowStationsFolderCommand}" />
+              <Button Name="ChooseStationsButton" Grid.Column="2" Content="Change" Command="{Binding ChooseStationsFolderCommand}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel Spacing="4" VerticalAlignment="Center">
+              <TextBlock Classes="heading" Text="Appearance" />
+              <TextBlock Text="Light or dark" />
+            </StackPanel>
+            <ComboBox Name="ThemeBox" Grid.Column="1" ItemsSource="{Binding Themes}" SelectedIndex="{Binding Theme}" MinWidth="180" VerticalAlignment="Center" AutomationProperties.Name="Light or dark" />
+          </Grid>
+        </Border>
+        <Border Classes="card" IsVisible="{Binding IsInstalled}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="heading" Text="{Binding GameName}" />
+              <TextBlock Text="Take ACROL out of the game" />
+              <TextBlock Classes="muted" Text="Removes what ACROL put in the game. Your stations stay." TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Name="UninstallButton" Grid.Column="1" Classes="danger" d:Ui.Icon="{DynamicResource Icon.Remove}" Content="Take out" Command="{Binding UninstallCommand}" IsEnabled="{Binding IsIdle}" />
+          </Grid>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="subtle small" d:Ui.Icon="{DynamicResource Icon.Copy}" Content="Copy" Command="{Binding CopyLogCommand}" IsVisible="{Binding HasLog}" />
+              <TextBlock Classes="heading" Text="Log of the last change" VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock Classes="muted" Text="Nothing was changed since the app started." IsVisible="{Binding !HasLog}" />
+            <SelectableTextBlock Classes="code" Text="{Binding Log}" TextWrapping="Wrap" IsVisible="{Binding HasLog}" />
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="heading" Text="About" />
+            <TextBlock Text="{x:Static vm:MainViewModel.VersionText}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Free and open source (MIT). ACROL never goes online by itself; these links open your browser." />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="link" d:Ui.Icon="{DynamicResource Icon.OpenOutside}" Content="Project page" Command="{Binding OpenPageCommand}" CommandParameter="" />
+              <Button Classes="link" d:Ui.Icon="{DynamicResource Icon.OpenOutside}" Content="Privacy and code signing" Command="{Binding OpenPageCommand}" CommandParameter="acrol-gta5-enhanced/blob/main/docs/code-signing.md" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

@@ -1,0 +1,236 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Acrol.App.ViewModels" xmlns:d="using:Acrol.App.Design"
+             x:Class="Acrol.App.Views.EditorView" x:DataType="vm:MainViewModel">
+  <!-- One station, open. Its parts are at the left, each with a mark; the bar at the bottom always names the next thing to do.
+       A new feature of stations becomes a new part. -->
+  <DockPanel>
+    <d:PageHeader DockPanel.Dock="Top" Trail="Stations" Title="{Binding Maker.Station.Heading}" Note="{Binding Maker.Station.SaveText}" BackCommand="{Binding UpCommand}">
+      <Button Classes="subtle" d:Ui.Icon="{DynamicResource Icon.FolderOpen}" Content="Folder" ToolTip.Tip="Show the folder this station is made in" Command="{Binding Maker.Station.ShowFolderCommand}" />
+    </d:PageHeader>
+
+    <StackPanel DockPanel.Dock="Top">
+      <d:InfoBar Tone="Warn" Text="{Binding Maker.FfmpegText}" Margin="0,0,0,12" IsVisible="{Binding !Maker.CanWork}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="link" d:Ui.Icon="{DynamicResource Icon.OpenOutside}" Content="Get ffmpeg" Command="{Binding Maker.DownloadFfmpegCommand}" />
+          <Button Content="Locate" ToolTip.Tip="Choose ffmpeg.exe on this computer" Command="{Binding Maker.ChooseFfmpegCommand}" />
+          <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Refresh}" d:Ui.Hint="Check again" Command="{Binding Maker.LookCommand}" />
+        </StackPanel>
+      </d:InfoBar>
+      <d:InfoBar Tone="Neutral" Text="{x:Static vm:StationEditor.CopyText}" Margin="0,0,0,12" IsVisible="{Binding Maker.Station.IsCopy, FallbackValue=False}" />
+    </StackPanel>
+
+    <!-- The next step. It leads to the part where it is done; when nothing is left it is the button that builds, and then the one that updates the game. -->
+    <Border DockPanel.Dock="Bottom" Classes="bar" Margin="0,12,0,0">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
+          <Button Name="BuildButton" Classes="primary" d:Ui.Icon="{DynamicResource Icon.Build}" Content="{Binding Maker.Station.BuildText}" Command="{Binding Maker.Station.BuildCommand}"
+                  IsEnabled="{Binding Maker.Station.IsReady, FallbackValue=False}" IsVisible="{Binding !Maker.Station.IsBuilt, FallbackValue=True}" />
+          <Button Name="EditorUpdateButton" Classes="primary" d:Ui.Icon="{DynamicResource Icon.Update}" Content="{Binding UpdateText}" Command="{Binding UpdateCommand}" IsEnabled="{Binding IsIdle}">
+            <Button.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="Maker.Station.IsBuilt" FallbackValue="False" />
+                <Binding Path="CanUpdate" />
+              </MultiBinding>
+            </Button.IsVisible>
+          </Button>
+        </StackPanel>
+        <Panel VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Maker.Station.HasNext, FallbackValue=False}">
+            <PathIcon Classes="warn" Data="{DynamicResource Icon.Circle}" />
+            <TextBlock Classes="strong" Text="Next" VerticalAlignment="Center" />
+            <Button Name="NextButton" Classes="link" d:Ui.Icon="{DynamicResource Icon.Forward}" Content="{Binding Maker.Station.Next.Text}" Command="{Binding Maker.Station.GoToNextCommand}" />
+            <TextBlock Classes="muted" Text="{Binding Maker.Station.MoreSteps}" VerticalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Maker.Station.CanBuild, FallbackValue=False}">
+            <PathIcon Classes="good" Data="{DynamicResource Icon.Good}" />
+            <TextBlock Classes="strong" Text="Ready to build" VerticalAlignment="Center" />
+            <TextBlock Classes="muted" Text="{Binding Maker.Station.Summary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Maker.Station.IsBuilt, FallbackValue=False}">
+            <PathIcon Classes="good" Data="{DynamicResource Icon.Good}" />
+            <TextBlock Classes="strong" Text="Built" VerticalAlignment="Center" />
+            <TextBlock Classes="muted" Text="It is in your stations." VerticalAlignment="Center" />
+          </StackPanel>
+        </Panel>
+      </DockPanel>
+    </Border>
+
+    <ContentControl Content="{Binding Maker.Station}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="vm:StationEditor">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
+
+            <StackPanel Width="{DynamicResource Size.Sections}" Spacing="4">
+              <d:SectionItem Name="IdentitySection" d:Ui.Icon="{DynamicResource Icon.Identity}" Label="{Binding Identity.Label}" Mark="{Binding Identity.Mark}" IsCurrent="{Binding Identity.IsCurrent}"
+                             Command="{Binding ShowSectionCommand}" CommandParameter="{Binding Identity}" />
+              <d:SectionItem Name="SongsSection" d:Ui.Icon="{DynamicResource Icon.Song}" Label="{Binding Songs.Label}" Count="{Binding Songs.Count}" Mark="{Binding Songs.Mark}" IsCurrent="{Binding Songs.IsCurrent}"
+                             Command="{Binding ShowSectionCommand}" CommandParameter="{Binding Songs}" />
+              <d:SectionItem Name="ClipsSection" d:Ui.Icon="{DynamicResource Icon.Host}" Label="{Binding Clips.Label}" Count="{Binding Clips.Count}" Mark="{Binding Clips.Mark}" IsCurrent="{Binding Clips.IsCurrent}"
+                             Command="{Binding ShowSectionCommand}" CommandParameter="{Binding Clips}" />
+              <d:SectionItem Name="JinglesSection" d:Ui.Icon="{DynamicResource Icon.Jingle}" Label="{Binding Jingles.Label}" Count="{Binding Jingles.Count}" Mark="{Binding Jingles.Mark}" IsCurrent="{Binding Jingles.IsCurrent}"
+                             Command="{Binding ShowSectionCommand}" CommandParameter="{Binding Jingles}" />
+              <d:SectionItem Name="AdvertsSection" d:Ui.Icon="{DynamicResource Icon.Advert}" Label="{Binding Adverts.Label}" Count="{Binding Adverts.Count}" Mark="{Binding Adverts.Mark}" IsCurrent="{Binding Adverts.IsCurrent}"
+                             Command="{Binding ShowSectionCommand}" CommandParameter="{Binding Adverts}" />
+              <d:SectionItem Name="OptionsSection" d:Ui.Icon="{DynamicResource Icon.Options}" Label="{Binding Options.Label}" Mark="{Binding Options.Mark}" IsCurrent="{Binding Options.IsCurrent}"
+                             Command="{Binding ShowSectionCommand}" CommandParameter="{Binding Options}" />
+            </StackPanel>
+
+            <Panel Grid.Column="1">
+
+              <!-- Identity: what the player sees of the station in the game. -->
+              <ScrollViewer IsVisible="{Binding OnIdentity}">
+                <StackPanel Spacing="12" Margin="0,0,12,0">
+                  <d:Field Label="Name">
+                    <TextBox Name="NameBox" Text="{Binding Name}" MaxLength="40" />
+                  </d:Field>
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <d:Field Label="Frequency">
+                      <TextBox Text="{Binding Frequency}" PlaceholderText="98.4 FM" MaxLength="16" />
+                    </d:Field>
+                    <d:Field Grid.Column="1" Label="Genre">
+                      <TextBox Text="{Binding Genre}" MaxLength="40" />
+                    </d:Field>
+                  </Grid>
+                  <d:Field Label="Tagline">
+                    <TextBox Text="{Binding Tagline}" MaxLength="120" />
+                  </d:Field>
+
+                  <TextBlock Classes="heading" Text="Pictures" Margin="0,12,0,0" />
+                  <WrapPanel ItemSpacing="24" LineSpacing="12">
+                    <StackPanel Orientation="Horizontal" Spacing="16">
+                      <StackPanel Spacing="4">
+                        <Border Classes="picture" Width="112" Height="112">
+                          <Image Source="{Binding Logo}" Stretch="Uniform" />
+                        </Border>
+                        <TextBlock Classes="caption" Text="Logo" HorizontalAlignment="Center" />
+                      </StackPanel>
+                      <StackPanel Spacing="4" VerticalAlignment="Bottom">
+                        <Border Classes="wheel" Width="72" Height="72">
+                          <Image Source="{Binding Icon}" Stretch="Uniform" />
+                        </Border>
+                        <TextBlock Classes="caption" Text="Radio wheel" HorizontalAlignment="Center" />
+                      </StackPanel>
+                    </StackPanel>
+                    <StackPanel Spacing="8" Width="240">
+                      <Button Name="LogoButton" d:Ui.Icon="{DynamicResource Icon.Picture}" Content="Choose picture" Command="{Binding ChooseLogoCommand}" />
+                      <StackPanel Spacing="4" IsVisible="{Binding HasLogo}">
+                        <d:Field Label="Picture size" IsVisible="{Binding CanZoom}">
+                          <Slider Name="ZoomSlider" Minimum="0.4" Maximum="2.5" SmallChange="0.05" LargeChange="0.2" Value="{Binding Zoom}" />
+                        </d:Field>
+                        <d:Field Label="White in the wheel icon">
+                          <Slider Name="IconSlider" Minimum="0.02" Maximum="0.98" SmallChange="0.02" LargeChange="0.1" Value="{Binding IconLevel}" />
+                        </d:Field>
+                        <CheckBox Content="Swap black and white" IsChecked="{Binding IconInverted}" />
+                        <Button Classes="subtle" d:Ui.Icon="{DynamicResource Icon.Picture}" Content="Other picture for the icon" Command="{Binding ChooseIconCommand}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </WrapPanel>
+                </StackPanel>
+              </ScrollViewer>
+
+              <!-- One list of sounds, as a table. -->
+              <DockPanel IsVisible="{Binding OnList}">
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,8">
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Classes="subtitle" Text="{Binding Shown.Title}" />
+                    <TextBlock Classes="muted" Text="{Binding Shown.Help}" TextWrapping="Wrap" IsVisible="{Binding Shown.HasRows}" />
+                  </StackPanel>
+                  <Button Name="AddSoundsButton" Grid.Column="1" d:Ui.Icon="{DynamicResource Icon.Add}" Content="{Binding Shown.AddText}" Command="{Binding AddSoundsCommand}" IsVisible="{Binding Shown.HasRows}" />
+                  <Button Name="ListMoreButton" Grid.Column="2" Classes="icon" d:Ui.Icon="{DynamicResource Icon.More}" d:Ui.Hint="More" IsVisible="{Binding CanRemoveAll}">
+                    <Button.Flyout>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem Header="Remove all" Command="{Binding RemoveAllCommand}">
+                          <MenuItem.Icon><PathIcon Classes="bad" Data="{DynamicResource Icon.Remove}" /></MenuItem.Icon>
+                        </MenuItem>
+                      </MenuFlyout>
+                    </Button.Flyout>
+                  </Button>
+                </Grid>
+                <Border DockPanel.Dock="Top" Classes="row" Padding="0,4" IsVisible="{Binding Shown.HasRows}">
+                  <Grid ColumnDefinitions="32,*,*,48,80,32" ColumnSpacing="8">
+                    <TextBlock Grid.Column="1" Classes="heading" Text="{Binding Shown.ColumnOne}" Margin="8,0,0,0" />
+                    <TextBlock Grid.Column="2" Classes="heading" Text="{Binding Shown.ColumnTwo}" Margin="8,0,0,0" />
+                    <TextBlock Grid.Column="3" Classes="heading" Text="Length" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="4" Classes="heading" Text="Volume" HorizontalAlignment="Center" />
+                  </Grid>
+                </Border>
+                <ScrollViewer>
+                  <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Shown.Rows}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SoundRow">
+                          <Border Classes="row" Padding="0,4">
+                            <StackPanel Spacing="4">
+                              <Grid ColumnDefinitions="32,*,*,48,80,32" ColumnSpacing="8">
+                                <Panel>
+                                  <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Play}" d:Ui.Hint="Listen" Command="{Binding PlayCommand}" IsVisible="{Binding !IsPlaying}" />
+                                  <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Stop}" d:Ui.Hint="Stop" Command="{Binding PlayCommand}" IsVisible="{Binding IsPlaying}" Foreground="{DynamicResource Accent}" />
+                                </Panel>
+                                <TextBox Grid.Column="1" Classes="inline" Text="{Binding Title}" PlaceholderText="Title" MaxLength="120" ToolTip.Tip="{Binding File}" AutomationProperties.Name="Title" IsVisible="{Binding IsSong}" />
+                                <TextBox Grid.Column="2" Classes="inline" Text="{Binding Artist}" PlaceholderText="Artist" MaxLength="120" AutomationProperties.Name="Artist" IsVisible="{Binding IsSong}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding File}" Margin="8,0,0,0" IsVisible="{Binding !IsSong}" />
+                                <TextBox Grid.Column="2" Classes="inline" Text="{Binding HostName}" PlaceholderText="Name of the host" MaxLength="60" AutomationProperties.Name="Host" IsVisible="{Binding IsClip}" />
+                                <TextBlock Grid.Column="3" Classes="muted num" Text="{Binding LengthText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                <Button Grid.Column="4" Classes="subtle small" Classes.changed="{Binding HasVolume}" Content="{Binding VolumeText}" HorizontalAlignment="Stretch" ToolTip.Tip="Louder or quieter than the rest" AutomationProperties.Name="Volume">
+                                  <Button.Flyout>
+                                    <Flyout Placement="BottomEdgeAlignedRight">
+                                      <StackPanel Width="240" Spacing="8">
+                                        <DockPanel>
+                                          <TextBlock DockPanel.Dock="Right" Classes="strong num" Text="{Binding VolumeText}" />
+                                          <TextBlock Classes="muted" Text="Louder or quieter than the rest" TextWrapping="Wrap" />
+                                        </DockPanel>
+                                        <Slider Minimum="-24" Maximum="24" SmallChange="1" LargeChange="3" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding VolumeSteps}" AutomationProperties.Name="Volume" />
+                                        <Button Classes="subtle small" d:Ui.Icon="{DynamicResource Icon.Undo}" Content="Back to 0 dB" Command="{Binding ResetVolumeCommand}" IsEnabled="{Binding HasVolume}" />
+                                      </StackPanel>
+                                    </Flyout>
+                                  </Button.Flyout>
+                                </Button>
+                                <Button Grid.Column="5" Classes="icon" d:Ui.Icon="{DynamicResource Icon.Remove}" d:Ui.Hint="Remove" Command="{Binding RemoveCommand}" />
+                              </Grid>
+                              <Grid ColumnDefinitions="32,Auto,*" ColumnSpacing="8" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <PathIcon Grid.Column="1" Classes="bad" Data="{DynamicResource Icon.Error}" VerticalAlignment="Top" />
+                                <TextBlock Grid.Column="2" Classes="muted" Foreground="{DynamicResource Bad.Text}" Text="{Binding Problem}" TextWrapping="Wrap" />
+                              </Grid>
+                              <Grid ColumnDefinitions="32,Auto,*" ColumnSpacing="8" IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <PathIcon Grid.Column="1" Classes="warn" Data="{DynamicResource Icon.Warning}" VerticalAlignment="Top" />
+                                <TextBlock Grid.Column="2" Classes="muted" Foreground="{DynamicResource Warn.Text}" Text="{Binding Hint}" TextWrapping="Wrap" />
+                              </Grid>
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <d:EmptyState Title="{Binding Shown.EmptyTitle}" Text="{Binding Shown.Help}" IsVisible="{Binding Shown.IsEmpty}">
+                      <Button Name="AddFirstButton" Classes="primary" d:Ui.Icon="{DynamicResource Icon.Add}" Content="{Binding Shown.AddText}" Command="{Binding AddSoundsCommand}" />
+                    </d:EmptyState>
+                    <d:DropZone Text="Drop sound files here" Margin="0,12,0,0" />
+                  </StackPanel>
+                </ScrollViewer>
+              </DockPanel>
+
+              <!-- Options: what most stations leave as it is. -->
+              <ScrollViewer IsVisible="{Binding OnOptions}">
+                <StackPanel Spacing="12" Margin="0,0,12,0">
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <d:Field Label="Language">
+                      <TextBox Text="{Binding Language}" PlaceholderText="en" MaxLength="16" />
+                    </d:Field>
+                    <d:Field Grid.Column="1" Label="Version">
+                      <TextBox Text="{Binding Version}" PlaceholderText="1.0.0" MaxLength="32" />
+                    </d:Field>
+                  </Grid>
+                  <d:Field Label="Credits" Hint="One per line">
+                    <TextBox Text="{Binding Authors}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" />
+                  </d:Field>
+                  <TextBlock Classes="heading" Text="From the game" Margin="0,12,0,0" />
+                  <CheckBox Content="Play the game's adverts too" IsChecked="{Binding GameAds}" />
+                  <CheckBox Content="Play the game's news too" IsChecked="{Binding GameNews}" />
+                </StackPanel>
+              </ScrollViewer>
+            </Panel>
+          </Grid>
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+  </DockPanel>
+</UserControl>

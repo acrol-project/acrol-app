@@ -23,6 +23,9 @@ public sealed class AppSettings
     /// <summary>The ffmpeg that was chosen by hand, for the station maker.</summary>
     public string? Ffmpeg { get; set; }
 
+    /// <summary>"light" or "dark". Null to follow Windows.</summary>
+    public string? Theme { get; set; }
+
     /// <summary>Folders of stations being made, the last one first.</summary>
     public List<string> Projects { get; set; } = [];
 

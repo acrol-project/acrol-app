@@ -7,7 +7,8 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Acrol.App.ViewModels;
 
-public enum Page { Stations, Maker, Setup, Settings }
+/// <summary>Where the player can be. The editor is one level below the stations: it shows the station that is open.</summary>
+public enum Page { Stations, Editor, Setup, Settings }
 
 public sealed partial class MainViewModel : ObservableObject
 {
@@ -26,18 +27,24 @@ public sealed partial class MainViewModel : ObservableObject
     public MainViewModel(IReadOnlyList<IBackend> backends, AppSettings settings, IPlatform platform, string projects)
     {
         (_backends, _settings, _platform) = (backends, settings, platform);
-        Maker = new MakerViewModel(platform, Dialog, settings, projects, AddBuilt);
+        Maker = new MakerViewModel(platform, Dialog, Toasts, settings, projects, AddBuilt);
+        Maker.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MakerViewModel.Station)) StationOpened();
+            if (e.PropertyName == nameof(MakerViewModel.Projects)) ListDrafts();
+        };
+        platform.SetTheme(settings.Theme);
     }
 
     public Dialog Dialog { get; } = new();
     public MakerViewModel Maker { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OnStations), nameof(OnMaker), nameof(OnSetup), nameof(OnSettings))]
+    [NotifyPropertyChangedFor(nameof(OnStations), nameof(OnEditor), nameof(OnSetup), nameof(OnSettings), nameof(InStations), nameof(DragText))]
     private Page _page;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(GameName), nameof(Warning), nameof(GameFolder), nameof(StationsFolder), nameof(IsInstalled), nameof(CanUpdate), nameof(UpdateText), nameof(Summary), nameof(Problem), nameof(HasNoStations))]
+    [NotifyPropertyChangedFor(nameof(GameName), nameof(Warning), nameof(WarningShort), nameof(IsEmpty), nameof(GameFolder), nameof(StationsFolder), nameof(IsInstalled), nameof(CanUpdate), nameof(UpdateText), nameof(Summary), nameof(Problem), nameof(HasNoStations))]
     private StatusReport? _report;
 
     [ObservableProperty] private IReadOnlyList<StationRow> _stations = [];
@@ -61,7 +68,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool IsIdle => !IsBusy;
     public bool OnStations => Page == Page.Stations;
-    public bool OnMaker => Page == Page.Maker;
     public bool OnSetup => Page == Page.Setup;
     public bool OnSettings => Page == Page.Settings;
 
@@ -89,25 +95,25 @@ public sealed partial class MainViewModel : ObservableObject
         {
             if (Report is not { } r) return "";
             if (r.GameFolder == null) return "The game was not found. See Setup.";
-            if (r.BrokenPacks.Count > 0) return "Remove the packs that cannot be used first.";
+            if (r.BrokenPacks.Count > 0) return "Remove the unusable files first.";
             if (OnlyUninstall) return "You have no stations left.";
             if (r.Stations.Count == 0) return "";
-            if (!r.NeedsSync) return "Everything is up to date.";
+            if (!r.NeedsSync) return "The game is up to date.";
             static string N(int n) => n == 1 ? "1 station" : $"{n} stations";
             int put = r.Stations.Count(s => s.State is "new" or "changed" or "unknown"), remove = r.Stations.Count(s => s.State == "removed");
             string what = (put, remove) switch
             {
                 (0, 0) => "The game needs an update.",
-                (_, 0) => $"{N(put)} to put in the game.",
-                (0, _) => $"{N(remove)} to take out of the game.",
-                _ => $"{N(put)} to put in the game, {N(remove)} to take out."
+                (_, 0) => $"{N(put)} to add to the game.",
+                (0, _) => $"{N(remove)} to remove from the game.",
+                _ => $"{N(put)} to add to the game, {N(remove)} to remove."
             };
-            return what + " You will see every change first.";
+            return what + " You confirm first.";
         }
     }
 
     /// <summary>Windows lets no ordinary program, such as Explorer, drop files on one that runs as administrator.</summary>
-    public static string DropText => Environment.IsPrivilegedProcess ? "Windows does not allow dropping files here while ACROL runs as administrator. ACROL does not need that: start it normally." : "Drop .radiopack files here to add them";
+    public static string DropText => Environment.IsPrivilegedProcess ? "Dropping files does not work while ACROL runs as administrator. Start it normally." : "Drop .radiopack files here to add them";
 
     public static string VersionText => "ACROL app " + typeof(MainViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
     public string Log => _log.ToString();
@@ -118,13 +124,6 @@ public sealed partial class MainViewModel : ObservableObject
         var options = new Dictionary<string, string>(_settings.For(game.Key)) { ["--edition"] = game.Id };
         if (_settings.Stations != null) options["--stations"] = _settings.Stations;
         return options;
-    }
-
-    [RelayCommand]
-    private void GoTo(Page page)
-    {
-        if (page != Page.Maker) Maker.Station?.StopPlaying();
-        Page = page;
     }
 
     /// <summary>Reads the state of the game and the stations folder again.</summary>
@@ -168,7 +167,7 @@ public sealed partial class MainViewModel : ObservableObject
             Dictionary<string, (DateTime, PackInfo?)> packs = await Task.Run(() => ReadPacks(report));
             if (_readAgain) return;     // something changed meanwhile, perhaps the game: what was read is out of date
             _packs = packs;
-            Stations = [.. report.BrokenPacks.Select(p => new StationRow(p, Remove)), .. report.Stations.Select(s => new StationRow(s, s.File == null ? null : _packs[s.File].Pack, Remove, Edit, Restore))];
+            Stations = [.. report.BrokenPacks.Select(p => new StationRow(p, Remove, _platform.Show)), .. report.Stations.Select(s => new StationRow(s, s.File == null ? null : _packs[s.File].Pack, Remove, Edit, Restore, _platform.Show))];
             Report = report;
             Checks = report.Checks.Select(Row).ToList();
             Failure = null;
@@ -181,7 +180,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (!_started && Report != null)
         {
             _started = true;
-            if (SetupIncomplete) Page = Page.Setup;
+            if (SetupIncomplete) GoTo(Page.Setup);
         }
     }
 
@@ -254,8 +253,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (Dialog.IsOpen) return;
         bool station = files.Any(f => File.Exists(Path.Combine(f, AcrolInfo.ManifestFileName)));
-        if (station) GoTo(Page.Maker);
-        if (station || OnMaker && !files.All(f => f.EndsWith(AcrolInfo.PackExtension, StringComparison.OrdinalIgnoreCase))) await Maker.Drop(files);
+        if (station || OnEditor && !files.All(f => f.EndsWith(AcrolInfo.PackExtension, StringComparison.OrdinalIgnoreCase))) await Maker.Drop(files);
         else await Add(files);
     }
 
@@ -268,9 +266,10 @@ public sealed partial class MainViewModel : ObservableObject
         if (files.Count == 0) return;
         await WaitForReading();
         if (IsBusy || Dialog.IsOpen) return;
+        var added = new List<string>();
         if (Report == null)
         {
-            await Dialog.Tell(files.Count == 1 ? "The station was not added" : "The stations were not added", "The app could not find out where your stations are. The Stations page says why. Your files stay where they are.");
+            await Dialog.Tell(files.Count == 1 ? "The station was not added" : "The stations were not added", "ACROL could not find your stations folder. Your files stay where they are.");
             return;
         }
         foreach (string file in files)
@@ -291,11 +290,10 @@ public sealed partial class MainViewModel : ObservableObject
             if (replace && old != null && pack.ContentHash == old.ContentHash) continue;        // built again without a change
             if (losesChanges)
             {
-                if (!await Dialog.Ask($"Replace your version of {known!.Name}?", "You changed this station yourself. The new file takes the place of your version. "
-                    + "Your version goes to the Recycle Bin, with what ACROL kept for it: the original, and the copy in the station maker.", "Replace")) continue;
+                if (!await Dialog.Ask($"Replace your version of {known!.Name}?", "You changed this station yourself. Your version goes to the Recycle Bin, with the original that ACROL kept.", "Replace")) continue;
             }
             else if (known != null && (!replace || pack.EditOf != null && !changesIt)
-                && !await Dialog.Ask($"Replace {known.Name}?", "You already have this station. The new file takes the place of the old one.", "Replace")) continue;
+                && !await Dialog.Ask($"Replace {known.Name}?", "The new file takes the place of the one you have.", "Replace")) continue;
 
             string folder = StationsFolder;
             try
@@ -313,11 +311,17 @@ public sealed partial class MainViewModel : ObservableObject
                     StationFolder.Add(file, folder, known?.File);
                 });
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { await Dialog.Tell($"{name} cannot be added", e.Message); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
+            {
+                await Dialog.Tell($"{name} cannot be added", e.Message);
+                continue;
+            }
+            added.Add(pack.Name);
             await Refresh();
             if (Report == null) return;
         }
-        GoTo(Page.Stations);
+        if (!replace) GoTo(Page.Stations);       // a station that was just built stays open: its page says what comes next
+        if (!replace && added.Count > 0) Toasts.Show(added.Count == 1 ? $"{added[0]} added" : $"{added.Count} stations added");
     }
 
     private async Task Remove(StationRow row)
@@ -326,12 +330,14 @@ public sealed partial class MainViewModel : ObservableObject
         if (IsBusy || Dialog.IsOpen) return;
         string after = row.State is "new" or "broken" ? "" : " It stays in the game until you update the game.";
         string what = row.CanRestore ? "Its file goes to the Recycle Bin, and so does the original that ACROL kept." : "Its file goes to the Recycle Bin.";
-        if (!await Dialog.Ask($"Remove {row.Name}?", what + after, "Remove")) return;
+        if (!await Dialog.Ask($"Remove {row.Name}?", what + after, "Remove", danger: true)) return;
         try
         {
             _platform.MoveToRecycleBin(row.File!);
             if (row.CanRestore) _platform.MoveToRecycleBin(StationFolder.OriginalOf(row.File!));
             StationFolder.Tidy(row.File!);
+            // The copy in which a station from someone else was changed has nothing left to change. A station of the player's own keeps its folder, as a draft.
+            if (row.Pack is { } pack) Maker.Discard(pack.Id, pack.EditOf ?? pack.ContentHash);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { await Dialog.Tell("The file was not removed", e.Message); }
         await Refresh();
@@ -342,7 +348,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         await WaitForReading();
         if (IsBusy || Dialog.IsOpen || row.File is not { } file || row.Pack is not { } pack) return;
-        if (await Maker.EditStation(file, pack)) GoTo(Page.Maker);
+        await Maker.EditStation(file, pack);        // the page follows the station that is open
     }
 
     /// <summary>Puts a station back as it came, in place of the version that the player made of it.</summary>
@@ -351,7 +357,7 @@ public sealed partial class MainViewModel : ObservableObject
         await WaitForReading();
         if (IsBusy || Dialog.IsOpen || row.File is not { } file || row.Pack is not { EditOf: { } original } pack) return;
         string after = row.State == "new" ? "" : " The game follows when you update it.";
-        if (!await Dialog.Ask($"Restore the original {row.Name}?", "The station becomes what it was before you changed it. Your version goes to the Recycle Bin, with the copy in the station maker." + after, "Restore")) return;
+        if (!await Dialog.Ask($"Restore the original {row.Name}?", "Your version goes to the Recycle Bin. The station becomes what it was before." + after, "Restore")) return;
         try
         {
             if (await Task.Run(() => StationFolder.HashOf(StationFolder.OriginalOf(file))) != original) throw new IOException("The original that ACROL kept is no longer there.");
@@ -385,9 +391,12 @@ public sealed partial class MainViewModel : ObservableObject
             Dialog.Wait(waiting, "Looking at the game", 0);
             bool changed = await _game.Backend.Run(command, options, async q =>
             {
-                string intro = (command == "sync" ? "This will be written." : "This will be removed.") + " The game's own files are not touched.";
-                if (q.NeedsPermission) intro += $"\n\nWindows protects the folder of {GameName}, so it will ask for your permission next. That lets you change the mods folder and nothing else, and is needed only once for this game.";
-                bool go = await Dialog.Ask(question, intro, yes, "Cancel", q.Changes, q.Warnings, q.NeedsPermission);
+                bool sync = command == "sync";
+                static string Files(int n) => n == 1 ? "1 file" : $"{n} files";
+                string[] notes = q.NeedsPermission ? [$"Windows will ask for your permission, once for this game. It covers the mods folder and nothing else."] : [];
+                IReadOnlyList<string> warnings = sync && Warning is { Length: > 0 } warning ? [warning, .. q.Warnings] : q.Warnings;
+                bool go = await Dialog.Ask(question, "The game's own files are not touched.", yes, "Cancel", q.Changes, warnings, q.NeedsPermission, danger: !sync,
+                    changesTitle: sync ? $"{Files(q.Changes.Count)} will be written" : $"{Files(q.Changes.Count)} will be removed", notes: notes);
                 IsChangingGame = go;
                 if (go) Dialog.Wait(waiting, q.NeedsPermission ? "Windows is asking for your permission" : "Starting", 0);
                 return go;

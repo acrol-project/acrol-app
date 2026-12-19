@@ -1,0 +1,117 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Acrol.App.ViewModels" xmlns:d="using:Acrol.App.Design"
+             x:Class="Acrol.App.Views.StationsView" x:DataType="vm:MainViewModel">
+  <!-- Every station in one list: those in the game, those waiting for it, and those still being made. -->
+  <DockPanel>
+    <d:PageHeader DockPanel.Dock="Top" Title="Stations">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Name="AddButton" d:Ui.Icon="{DynamicResource Icon.FileAdd}" Content="Add" ToolTip.Tip="Add a station file made by you or by someone else"
+                Command="{Binding AddStationCommand}" IsEnabled="{Binding IsIdle}" />
+        <Button Name="NewStationButton" d:Ui.Icon="{DynamicResource Icon.Add}" Content="New station" ToolTip.Tip="Make a station from your own songs"
+                Command="{Binding Maker.StartNamingCommand}" />
+        <Button Name="MoreButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.More}" d:Ui.Hint="More">
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedRight">
+              <MenuItem Header="Open a station folder" Command="{Binding Maker.AddFolderCommand}">
+                <MenuItem.Icon><PathIcon Data="{DynamicResource Icon.FolderAdd}" /></MenuItem.Icon>
+              </MenuItem>
+              <MenuItem Header="Show the stations folder" Command="{Binding ShowStationsFolderCommand}">
+                <MenuItem.Icon><PathIcon Data="{DynamicResource Icon.FolderOpen}" /></MenuItem.Icon>
+              </MenuItem>
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+      </StackPanel>
+    </d:PageHeader>
+
+    <StackPanel DockPanel.Dock="Top">
+      <d:InfoBar Tone="Bad" Text="{Binding Problem}" Margin="0,0,0,12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <d:InfoBar Text="{Binding SetupLeft}" Margin="0,0,0,12" IsVisible="{Binding SetupIncomplete}">
+        <Button Content="Open setup" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Setup}" />
+      </d:InfoBar>
+      <d:InfoBar Tone="Warn" Text="{x:Static vm:MainViewModel.DropText}" Margin="0,0,0,12" IsVisible="{x:Static vm:MainViewModel.CannotDrop}" />
+
+      <!-- A new station starts with its name, typed right here. -->
+      <Border Name="NamingPanel" Classes="card" Margin="0,0,0,12" IsVisible="{Binding Maker.IsNaming}">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <TextBox Name="NewNameBox" Text="{Binding Maker.NewName}" PlaceholderText="Name of the new station" MaxLength="40" AutomationProperties.Name="Name of the new station">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding Maker.CreateCommand}" />
+              <KeyBinding Gesture="Escape" Command="{Binding Maker.CancelNamingCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+          <Button Name="CreateButton" Grid.Column="1" Classes="primary" Content="Create" Command="{Binding Maker.CreateCommand}" />
+          <Button Grid.Column="2" Content="Cancel" Command="{Binding Maker.CancelNamingCommand}" />
+        </Grid>
+      </Border>
+    </StackPanel>
+
+    <!-- What to do next, always in the same place. -->
+    <Border DockPanel.Dock="Bottom" Classes="bar" Margin="0,12,0,0" IsVisible="{Binding !IsEmpty}">
+      <DockPanel>
+        <Button Name="UpdateButton" DockPanel.Dock="Right" Classes="primary" d:Ui.Icon="{DynamicResource Icon.Update}" Content="{Binding UpdateText}" Command="{Binding UpdateCommand}"
+                IsVisible="{Binding CanUpdate}" IsEnabled="{Binding IsIdle}" Margin="12,0,0,0" />
+        <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer>
+      <StackPanel>
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:StationRow">
+              <!-- The row opens the station. What else can be done with it is in its menu. -->
+              <Grid ColumnDefinitions="*,Auto">
+                <Button Classes="row" Grid.ColumnSpan="2" Command="{Binding EditCommand}" AutomationProperties.Name="{Binding Name}">
+                  <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" Margin="0,0,32,0">
+                    <Border Classes="wheel" Width="40" Height="40">
+                      <Image Source="{Binding Logo}" Stretch="UniformToFill" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <TextBlock Classes="strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted" Text="{Binding Details}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Details}" />
+                    </StackPanel>
+                    <d:Badge Grid.Column="2" Text="Edited" Icon="{DynamicResource Icon.Edit}" IsVisible="{Binding IsEdited}" ToolTip.Tip="You changed this station. The original is kept." />
+                    <Panel Grid.Column="3">
+                      <d:Badge Tone="Good" Text="{Binding StateText}" IsVisible="{Binding IsCurrent}" />
+                      <d:Badge Tone="Info" Text="{Binding StateText}" Icon="{DynamicResource Icon.Update}" IsVisible="{Binding IsWaiting}" />
+                      <d:Badge Tone="Warn" Text="{Binding StateText}" IsVisible="{Binding IsLeaving}" />
+                      <d:Badge Tone="Bad" Text="{Binding StateText}" IsVisible="{Binding IsBroken}" />
+                      <d:Badge Text="{Binding StateText}" Icon="{DynamicResource Icon.Draft}" IsVisible="{Binding IsDraft}" />
+                    </Panel>
+                  </Grid>
+                </Button>
+                <Button Grid.Column="1" Classes="icon" d:Ui.Icon="{DynamicResource Icon.More}" d:Ui.Hint="More" Margin="0,0,8,0">
+                  <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Edit" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}">
+                        <MenuItem.Icon><PathIcon Data="{DynamicResource Icon.Edit}" /></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem Header="Restore original" Command="{Binding RestoreCommand}" IsVisible="{Binding CanRestore}">
+                        <MenuItem.Icon><PathIcon Data="{DynamicResource Icon.Restore}" /></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem Header="Show in folder" Command="{Binding ShowCommand}" IsVisible="{Binding CanShow}">
+                        <MenuItem.Icon><PathIcon Data="{DynamicResource Icon.FolderOpen}" /></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem Header="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}">
+                        <MenuItem.Icon><PathIcon Classes="bad" Data="{DynamicResource Icon.Remove}" /></MenuItem.Icon>
+                      </MenuItem>
+                    </MenuFlyout>
+                  </Button.Flyout>
+                </Button>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <d:EmptyState Icon="{DynamicResource Icon.Stations}" Title="No stations yet" Text="Make one from your songs, or add a station file someone gave you." IsVisible="{Binding IsEmpty}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="primary" d:Ui.Icon="{DynamicResource Icon.Add}" Content="New station" Command="{Binding Maker.StartNamingCommand}" />
+            <Button d:Ui.Icon="{DynamicResource Icon.FileAdd}" Content="Add" Command="{Binding AddStationCommand}" IsEnabled="{Binding IsIdle}" />
+          </StackPanel>
+        </d:EmptyState>
+        <d:DropZone Text="Drop station files here" Margin="0,12,0,0" IsVisible="{Binding !$parent[UserControl].((vm:MainViewModel)DataContext).IsDragging}" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

@@ -60,7 +60,7 @@ public sealed class GameTests : IDisposable
         Assert.Equal("first", _backend.Runs.Single().Options["--edition"]);
 
         await Switch(model, "Second Game");
-        Assert.Equal("New", Assert.Single(model.Stations).StateText);
+        Assert.Equal("To add", Assert.Single(model.Stations).StateText);
         await Update(model, "Start it in Story Mode");
         Assert.Equal("second", _backend.Runs.Last().Options["--edition"]);
 

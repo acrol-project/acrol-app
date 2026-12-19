@@ -8,14 +8,18 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Acrol.App.ViewModels;
 
-/// <summary>A station that was made here before.</summary>
-public sealed record ProjectRow(string Name, string Folder, IAsyncRelayCommand OpenCommand);
+/// <summary>A folder in which a station is made.</summary>
+/// <param name="CopyOf">The content hash of the finished station it is a copy of, when it was opened from the stations to be changed.</param>
+/// <param name="Logo">Its logo, as the bytes of a picture.</param>
+public sealed record ProjectRow(string Name, string Folder, IAsyncRelayCommand OpenCommand, string? Id = null, string? CopyOf = null, byte[]? Logo = null);
 
-/// <summary>The station maker: the list of stations being made, and the one that is open.</summary>
+/// <summary>The station maker: the folders in which stations are made, and the station that is open.</summary>
 /// <param name="projects">Where new stations go.</param>
 /// <param name="add">Puts a finished station into the stations folder.</param>
-public sealed partial class MakerViewModel(IPlatform platform, Dialog dialog, AppSettings settings, string projects, Func<string, Task> add) : ObservableObject
+public sealed partial class MakerViewModel(IPlatform platform, Dialog dialog, Toasts toasts, AppSettings settings, string projects, Func<string, Task> add) : ObservableObject
 {
+    public Toasts Toasts => toasts;
+
     private static readonly string[] Pictures = [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"];
     private const int Remembered = 20;
 
@@ -30,9 +34,10 @@ public sealed partial class MakerViewModel(IPlatform platform, Dialog dialog, Ap
 
     public bool CanWork => FfmpegProblem == null;
 
-    /// <summary>What the page says about a missing ffmpeg. A station that is open can still be changed in the ways that convert nothing.</summary>
-    public string? FfmpegText => FfmpegProblem == null || Station == null ? FfmpegProblem
-        : FfmpegProblem + " Without it you can still take things out of this station, rename it and change its picture.";
+    private const string NoFfmpeg = "ffmpeg is not on this computer. It is a free program that reads and writes sound files.";
+
+    /// <summary>What the page says about a missing ffmpeg. A station can still be changed in the ways that convert nothing.</summary>
+    public string? FfmpegText => FfmpegProblem == NoFfmpeg ? "Adding and playing sounds needs ffmpeg, a free program. The rest works without it." : FfmpegProblem;
 
     /// <summary>Looks for ffmpeg on this computer. Tests replace it.</summary>
     internal Func<string?> LocateFfmpeg { get; set; } = Ffmpeg.Locate;
@@ -43,6 +48,15 @@ public sealed partial class MakerViewModel(IPlatform platform, Dialog dialog, Ap
     private StationEditor? _station;
 
     public bool IsListShown => Station == null;
+
+    /// <summary>Whether the player is typing the name of a new station.</summary>
+    [ObservableProperty] private bool _isNaming;
+
+    [RelayCommand]
+    private void StartNaming() => IsNaming = true;
+
+    [RelayCommand]
+    private void CancelNaming() => (IsNaming, NewName) = (false, "");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProjects))]
@@ -70,7 +84,7 @@ public sealed partial class MakerViewModel(IPlatform platform, Dialog dialog, Ap
         string? program = settings.Ffmpeg is { } chosen && File.Exists(chosen) ? chosen : LocateFfmpeg();
         try
         {
-            if (program == null) throw new BuildException("The station maker needs ffmpeg, a free program that reads and writes sound files. You do not need it to play stations.");
+            if (program == null) throw new BuildException(NoFfmpeg);
             _ffmpeg = await Ffmpeg.FindAsync(program, CancellationToken.None);
             FfmpegProblem = null;
         }
@@ -82,7 +96,7 @@ public sealed partial class MakerViewModel(IPlatform platform, Dialog dialog, Ap
     internal async Task<Ffmpeg?> NeedFfmpeg(string what)
     {
         Ffmpeg? ffmpeg = await GetFfmpeg();
-        if (ffmpeg == null && !dialog.IsOpen) await dialog.Tell($"{what} needs ffmpeg", FfmpegProblem + "\n\nThe top of this page has the buttons to get it.");
+        if (ffmpeg == null && !dialog.IsOpen) await dialog.Tell($"{what} needs ffmpeg", FfmpegProblem + " The top of the page has the buttons to get it.");
         return ffmpeg;
     }
 
@@ -107,8 +121,38 @@ public sealed partial class MakerViewModel(IPlatform platform, Dialog dialog, Ap
     }
 
     private List<ProjectRow> FindProjects() =>
-        KnownFolders().Select(f => (Folder: f, Name: StationProject.NameIn(f))).Where(p => p.Name != null)
-            .Select(p => new ProjectRow(p.Name!, p.Folder, new AsyncRelayCommand(() => OpenStation(p.Folder)))).ToList();
+        KnownFolders().Select(f => (Folder: f, Name: StationProject.NameIn(f))).Where(p => p.Name != null).Select(p =>
+        {
+            (string? id, string? copyOf) = StationProject.Describe(p.Folder);
+            return new ProjectRow(p.Name!, p.Folder, new AsyncRelayCommand(() => OpenStation(p.Folder)), id, copyOf, LogoIn(p.Folder));
+        }).ToList();
+
+    private static byte[]? LogoIn(string folder)
+    {
+        try
+        {
+            return (string?)Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(folder, AcrolInfo.ManifestFileName)))["logo"] is { Length: > 0 } logo
+                && Path.GetFullPath(Path.Combine(folder, logo)) is var file && file.StartsWith(Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase) && File.Exists(file) ? File.ReadAllBytes(file) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException or ArgumentException) { return null; }
+    }
+
+    /// <summary>Whether a folder is one that the app made, where new stations go. Others are the player's own and are never removed.</summary>
+    public bool Owns(string folder) => Path.GetDirectoryName(Path.GetFullPath(folder).TrimEnd('\\', '/'))?.Equals(Path.GetFullPath(projects).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>Takes a folder off the list. One that the app made goes to the Recycle Bin; the player's own stays where it is.</summary>
+    public void Remove(string folder)
+    {
+        if (Station != null && Station.Folder.Equals(Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase)) CloseStation();
+        if (Owns(folder))
+        {
+            try { platform.MoveToRecycleBin(folder); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { return; }       // it stays, and can be opened from the list
+        }
+        settings.Projects = settings.Projects.Where(f => !f.Equals(folder, StringComparison.OrdinalIgnoreCase)).ToList();
+        settings.Save();
+        Projects = FindProjects();
+    }
 
     /// <summary>The folder in which a station of the stations folder is changed.</summary>
     /// <param name="original">The content hash of the station as it came.</param>
@@ -138,7 +182,7 @@ public sealed partial class MakerViewModel(IPlatform platform, Dialog dialog, Ap
         string? folder = await Task.Run(() => FolderOf(pack.Id, original, orOwn: pack.EditOf == null));
         if (folder == null)
         {
-            dialog.Wait($"Opening {pack.Name}", "Making a copy to change. Your station stays as it is until you put the copy in its place.", 0);
+            dialog.Wait($"Opening {pack.Name}", "Making a copy to change. The station stays as it is until you build.", 0);
             string? problem = null;
             try { folder = await Task.Run(() => StationProject.Unpack(file, projects, pack.Id)); }
             catch (Exception e) when (e is BuildException or IOException or UnauthorizedAccessException or InvalidDataException) { problem = e.Message; }
@@ -166,6 +210,9 @@ public sealed partial class MakerViewModel(IPlatform platform, Dialog dialog, Ap
         Projects = FindProjects();
     }
 
+    [RelayCommand]
+    private async Task AddFolder() { if (await platform.PickFolder("Open a station folder") is { } folder) await OpenStation(folder); }
+
     private bool CanCreate() => NewName.Trim().Length > 0;
 
     [RelayCommand(CanExecute = nameof(CanCreate))]
@@ -179,7 +226,7 @@ public sealed partial class MakerViewModel(IPlatform platform, Dialog dialog, Ap
             await dialog.Tell("The station was not created", e.Message);
             return;
         }
-        NewName = "";
+        (NewName, IsNaming) = ("", false);
         await Show(project);
     }
 
@@ -197,11 +244,17 @@ public sealed partial class MakerViewModel(IPlatform platform, Dialog dialog, Ap
 
     private async Task Show(StationProject project)
     {
-        CloseStation();
+        // The station that was open makes way without the page going back to the list in between.
+        if (Station is { } old)
+        {
+            old.Save();
+            old.Dispose();
+        }
         settings.Projects = [project.Folder, .. settings.Projects.Where(f => !f.Equals(project.Folder, StringComparison.OrdinalIgnoreCase)).Take(Remembered - 1)];
         settings.Save();
         var station = new StationEditor(this, project);
         Station = station;
+        Projects = FindProjects();
         await station.Flush();
         _ = station.Measure();
     }
@@ -279,14 +332,17 @@ public sealed partial class MakerViewModel(IPlatform platform, Dialog dialog, Ap
         dialog.Close();
 
         if (problem != null) await dialog.Ask("The station was not built", problem, "OK", null, warnings: notes);
-        else if (result != null && station.IsCopy)
+        else if (result != null)
         {
-            // It was opened from the stations, and goes back there. What it replaces is kept, so nothing is asked.
-            if (notes.Count > 0) await dialog.Ask($"{name} is ready", "It takes the place of the station in your stations.", "OK", null, warnings: notes);
+            // A built station goes to the stations, where the list shows it and offers to update the game. What it replaces there is kept.
+            if (notes.Count > 0) await dialog.Ask($"{name} is built", "It is in your stations.", "OK", null, warnings: notes);
+            (station.HasUnbuiltChanges, station.IsBuilt) = (false, true);
             await add(result.File);
-            try { File.Delete(result.File); }       // it is in the stations now, and the copy can make it again
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            if (station.IsCopy)
+            {
+                try { File.Delete(result.File); }       // it is in the stations now, and the copy can make it again
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
         }
-        else if (result != null && await dialog.Ask($"{name} is ready", $"It is one file that you can play and share:\n{result.File}\n\nPut it in your stations now?", "Add to my stations", "Not now", warnings: notes)) await add(result.File);
     }
 }

@@ -8,7 +8,7 @@
       <ControlTemplate>
         <Panel>
           <Rectangle Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="1" StrokeDashArray="4,4" RadiusX="8" RadiusY="8" />
-          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="16,12">
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16,12">
             <PathIcon Width="{DynamicResource Size.Icon}" Height="{DynamicResource Size.Icon}" Data="{DynamicResource Icon.Drop}" Foreground="{TemplateBinding Foreground}" />
             <TextBlock Text="{TemplateBinding Text}" FontSize="{DynamicResource Font.Small}" TextWrapping="Wrap" />
           </StackPanel>

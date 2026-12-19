@@ -17,6 +17,9 @@ public interface IPlatform
     void Show(string path);
 
     Task Copy(string text);
+
+    /// <summary>Makes the app light or dark. Null follows Windows.</summary>
+    void SetTheme(string? theme);
     /// <summary>Moves a file, or a folder with all that is in it, to the Recycle Bin.</summary>
     void MoveToRecycleBin(string path);
 }

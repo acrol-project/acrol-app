@@ -95,6 +95,8 @@ internal sealed class FakePlatform : IPlatform
     public void OpenUrl(string url) => Opened.Add(url);
     public void Show(string path) => Opened.Add(path);
     public Task Copy(string text) { Copied = text; return Task.CompletedTask; }
+    public string? Theme { get; private set; }
+    public void SetTheme(string? theme) => Theme = theme;
     public List<string> Recycled { get; } = [];
 
     public void MoveToRecycleBin(string path)

@@ -1,97 +1,14 @@
 <Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Acrol.App.App" RequestedThemeVariant="Default">
+  <!-- Every colour, size and look comes from the design system in /Design. See docs/design-system.md. -->
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="/Design/Design.axaml" />
       </ResourceDictionary.MergedDictionaries>
-      <ResourceDictionary.ThemeDictionaries>
-        <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="Page" Color="#FAFAF8" />
-          <SolidColorBrush x:Key="Line" Color="#1F000000" />
-          <SolidColorBrush x:Key="Quiet" Color="#5F5F5B" />
-          <SolidColorBrush x:Key="Selected" Color="#14000000" />
-          <SolidColorBrush x:Key="Veil" Color="#80000000" />
-          <SolidColorBrush x:Key="GoodBack" Color="#E1F5EE" />
-          <SolidColorBrush x:Key="GoodText" Color="#085041" />
-          <SolidColorBrush x:Key="NewsBack" Color="#E6F1FB" />
-          <SolidColorBrush x:Key="NewsText" Color="#0C447C" />
-          <SolidColorBrush x:Key="WarnBack" Color="#FAEEDA" />
-          <SolidColorBrush x:Key="WarnText" Color="#633806" />
-          <SolidColorBrush x:Key="BadBack" Color="#FCEBEB" />
-          <SolidColorBrush x:Key="BadText" Color="#791F1F" />
-        </ResourceDictionary>
-        <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="Page" Color="#1B1B1A" />
-          <SolidColorBrush x:Key="Line" Color="#26FFFFFF" />
-          <SolidColorBrush x:Key="Quiet" Color="#B0B0AA" />
-          <SolidColorBrush x:Key="Selected" Color="#1FFFFFFF" />
-          <SolidColorBrush x:Key="Veil" Color="#A0000000" />
-          <SolidColorBrush x:Key="GoodBack" Color="#085041" />
-          <SolidColorBrush x:Key="GoodText" Color="#9FE1CB" />
-          <SolidColorBrush x:Key="NewsBack" Color="#0C447C" />
-          <SolidColorBrush x:Key="NewsText" Color="#B5D4F4" />
-          <SolidColorBrush x:Key="WarnBack" Color="#633806" />
-          <SolidColorBrush x:Key="WarnText" Color="#FAC775" />
-          <SolidColorBrush x:Key="BadBack" Color="#791F1F" />
-          <SolidColorBrush x:Key="BadText" Color="#F7C1C1" />
-        </ResourceDictionary>
-      </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
   </Application.Resources>
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="/Design/Styles.axaml" />
-    <Style Selector="TextBlock.quiet">
-      <Setter Property="Foreground" Value="{DynamicResource Quiet}" />
-      <Setter Property="FontSize" Value="13" />
-    </Style>
-    <Style Selector="TextBlock.title">
-      <Setter Property="FontSize" Value="20" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-    </Style>
-    <Style Selector="TextBlock.strong">
-      <Setter Property="FontWeight" Value="SemiBold" />
-    </Style>
-    <Style Selector="Border.notice">
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Padding" Value="12,8" />
-    </Style>
-    <Style Selector="Border.warn">
-      <Setter Property="Background" Value="{DynamicResource WarnBack}" />
-      <Setter Property="TextElement.Foreground" Value="{DynamicResource WarnText}" />
-    </Style>
-    <Style Selector="Border.bad">
-      <Setter Property="Background" Value="{DynamicResource BadBack}" />
-      <Setter Property="TextElement.Foreground" Value="{DynamicResource BadText}" />
-    </Style>
-    <Style Selector="Border.good">
-      <Setter Property="Background" Value="{DynamicResource GoodBack}" />
-      <Setter Property="TextElement.Foreground" Value="{DynamicResource GoodText}" />
-    </Style>
-    <Style Selector="Border.news">
-      <Setter Property="Background" Value="{DynamicResource NewsBack}" />
-      <Setter Property="TextElement.Foreground" Value="{DynamicResource NewsText}" />
-    </Style>
-    <Style Selector="Border.row">
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
-      <Setter Property="BorderThickness" Value="0,1,0,0" />
-      <Setter Property="Padding" Value="0,12" />
-    </Style>
-    <Style Selector="Border.pill">
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Padding" Value="10,3" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Button.nav">
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Padding" Value="12,8" />
-    </Style>
-    <Style Selector="Button.nav:disabled /template/ ContentPresenter">
-      <Setter Property="Background" Value="Transparent" />
-    </Style>
-    <Style Selector="Button.nav.here">
-      <Setter Property="Background" Value="{DynamicResource Selected}" />
-    </Style>
   </Application.Styles>
 </Application>

@@ -51,7 +51,7 @@ public sealed class EditTests : IDisposable
     private static async Task<StationEditor> Edit(MainViewModel model)
     {
         await Assert.Single(model.Stations).EditCommand!.ExecuteAsync(null);
-        Assert.Equal(Page.Maker, model.Page);
+        Assert.Equal(Page.Editor, model.Page);
         Assert.False(model.Dialog.IsOpen);
         return model.Maker.Station!;
     }
@@ -69,7 +69,9 @@ public sealed class EditTests : IDisposable
     {
         await station.BuildCommand.ExecuteAsync(null);
         Assert.False(model.Dialog.IsOpen, model.Dialog.Title + "\n" + model.Dialog.Text);
-        Assert.Equal(Page.Stations, model.Page);
+        Assert.Equal((Page.Editor, true, false), (model.Page, station.IsBuilt, station.CanBuild));        // it stays open, and its page offers to update the game
+        model.UpCommand.Execute(null);
+        Assert.Equal((Page.Stations, null), (model.Page, model.Maker.Station));
     }
 
     private static async Task<string> Answer(MainViewModel model, string title, bool yes)
@@ -93,12 +95,12 @@ public sealed class EditTests : IDisposable
 
         StationEditor station = await Edit(model);
         Assert.Equal(Copy, station.Folder);
-        Assert.Equal((true, "Put in my stations"), (station.IsCopy, station.BuildText));
+        Assert.True(station.IsCopy);
         Assert.True(station.IsReady, string.Join("\n", station.Problems));
         Assert.Equal(["0:04", "1:04", "0:04"], station.Lists[0].Rows.Select(r => r.LengthText));      // known without listening
-        Assert.StartsWith("Ready for your stations: 3 songs, 1:12", station.Summary);
+        Assert.StartsWith("3 songs, 1:12", station.Summary);
         Assert.NotNull(station.Logo);
-        Assert.Contains("Without it you can still", model.Maker.FfmpegText);
+        Assert.Contains("The rest works without it", model.Maker.FfmpegText);
         Assert.Equal(original, File.ReadAllBytes(InStations));       // only looking changes nothing
 
         // One song less, no adverts of any kind, no host, another name and another picture.
@@ -106,9 +108,8 @@ public sealed class EditTests : IDisposable
         Assert.False(station.CanRemoveAll);         // not for songs
         station.ShowListCommand.Execute(station.Lists[3]);
         Assert.True(station.CanRemoveAll);
-        Task all = station.RemoveAllCommand.ExecuteAsync(null);
-        await Answer(model, "Remove all adverts?", yes: true);
-        await all;
+        station.RemoveAllCommand.Execute(null);
+        Assert.Equal(("All adverts removed", "Undo"), (model.Toasts.Current!.Text, model.Toasts.Current.ActionText));
         Assert.Equal(("Adverts (0)", false), (station.Lists[3].Header, station.CanRemoveAll));
         station.Lists[1].Rows[0].RemoveCommand.Execute(null);
         station.GameAds = false;
@@ -119,7 +120,7 @@ public sealed class EditTests : IDisposable
 
         await PutBack(model, station);
         row = Assert.Single(model.Stations);
-        Assert.Equal(("Night FM, my way", "2 songs, 1 jingle, changed from the original", true), (row.Name, row.Details, row.CanRestore));
+        Assert.Equal(("Night FM, my way", "2 songs, 1 jingle", true, true), (row.Name, row.Details, row.IsEdited, row.CanRestore));
         Assert.Equal([InStations], Directory.GetFiles(Stations, "*.radiopack"));
         Assert.Equal(original, File.ReadAllBytes(Kept));
         Assert.Equal(original, File.ReadAllBytes(download));
@@ -196,12 +197,42 @@ public sealed class EditTests : IDisposable
     }
 
     [Fact]
+    public async Task A_sound_that_was_removed_can_be_put_back()
+    {
+        (MainViewModel model, _) = await Start();
+        StationEditor station = await Edit(model);
+        SoundList songs = station.Lists[0], clips = station.Lists[1];
+        SoundRow second = songs.Rows[1], clip = clips.Rows[0];
+        string host = clip.HostName;
+        Assert.NotEqual("", host);
+        Newtonsoft.Json.Linq.JToken before = station.Project.Json.DeepClone();
+
+        second.RemoveCommand.Execute(null);
+        Assert.Equal((2, "Two removed", "Undo"), (songs.Rows.Count, model.Toasts.Current!.Text, model.Toasts.Current.ActionText));
+        model.Toasts.Current.ActCommand!.Execute(null);
+        Assert.Equal((second, null), (songs.Rows[1], model.Toasts.Current));       // where it was
+
+        clip.RemoveCommand.Execute(null);
+        Assert.Equal((0, null), (clips.Rows.Count, station.Project.Json["hosts"]));
+        model.Toasts.Current!.ActCommand!.Execute(null);
+        Assert.Equal((clip, host), (clips.Rows[0], clip.HostName));                // with its host
+        Assert.True(Newtonsoft.Json.Linq.JToken.DeepEquals(before, station.Project.Json), station.Project.Json.ToString());
+
+        // A message that was replaced by a newer one takes nothing back by itself.
+        second.RemoveCommand.Execute(null);
+        Toast old = model.Toasts.Current!;
+        songs.Rows[0].RemoveCommand.Execute(null);
+        Assert.NotSame(old, model.Toasts.Current);
+        Assert.Single(songs.Rows);
+    }
+
+    [Fact]
     public async Task The_original_comes_back_when_asked_for()
     {
         (MainViewModel model, string download) = await Start();
         byte[] original = File.ReadAllBytes(download);
         await Rename(model, "My way");
-        Assert.NotNull(model.Maker.Station);
+        Assert.Empty(model.Drafts);         // the copy is no station of its own in the list
 
         StationRow row = Assert.Single(model.Stations);
         Task restore = row.RestoreCommand!.ExecuteAsync(null);
@@ -282,14 +313,12 @@ public sealed class EditTests : IDisposable
         Assert.Contains("the original that ACROL kept", await Answer(model, "Remove My way?", yes: true));
         await remove;
         Assert.True(model.HasNoStations);
-        Assert.Equal([InStations, Kept], _platform.Recycled);
+        Assert.Equal([InStations, Kept, Copy], _platform.Recycled);
         Assert.False(Directory.Exists(Path.Combine(Stations, "originals")));
 
-        // The copy stays in the station maker, and can become a station again.
-        StationEditor station = model.Maker.Station!;
-        await PutBack(model, station);
-        StationRow row = Assert.Single(model.Stations);
-        Assert.Equal(("My way", false, true), (row.Name, row.CanRestore, row.CanEdit));
+        // The copy it was changed in goes too: nothing of the station is left in the list.
+        Assert.True(model.IsEmpty);
+        Assert.Empty(model.Maker.Projects);
     }
 
     [Fact]
@@ -302,7 +331,7 @@ public sealed class EditTests : IDisposable
         File.Copy(Samples.Tone, song);
 
         Task add = station.Add(station.Lists[0], [song]);
-        Assert.Contains("station maker needs ffmpeg", await Answer(model, "Adding sounds needs ffmpeg", yes: true));
+        Assert.Contains("ffmpeg is not on this computer", await Answer(model, "Adding sounds needs ffmpeg", yes: true));
         await add;
         Assert.Equal(3, station.Lists[0].Rows.Count);
 
@@ -316,7 +345,7 @@ public sealed class EditTests : IDisposable
         Task build = station.BuildCommand.ExecuteAsync(null);
         await Answer(model, "A station with new or changed sounds needs ffmpeg", yes: true);
         await build;
-        Assert.Equal(Page.Maker, model.Page);
+        Assert.Equal(Page.Editor, model.Page);
         Assert.Equal(File.ReadAllBytes(download), File.ReadAllBytes(InStations));
         Assert.Empty(Directory.GetFiles(Copy, "*.radiopack*"));
     }
@@ -332,7 +361,7 @@ public sealed class EditTests : IDisposable
         await PutBack(model, station);
 
         StationRow row = Assert.Single(model.Stations);
-        Assert.Equal(("4 songs, 1 host clip, 1 jingle, 2 adverts, changed from the original", true), (row.Details, row.CanRestore));
+        Assert.Equal(("4 songs, 1 host clip, 1 jingle, 2 adverts", true, true), (row.Details, row.IsEdited, row.CanRestore));
         StationPack pack = PackLoader.Load(InStations).Pack!;
         Track mine = pack.Tracks[3];
         Assert.Equal(("My Song", "Me", 2021), (mine.Title, mine.Artist, mine.Year));
@@ -351,17 +380,17 @@ public sealed class EditTests : IDisposable
         var model = new MainViewModel([_backend], AppSettings.Load(Path.Combine(_root, "app.json")), _platform, Projects);
         await model.Refresh();
         await model.Maker.Look();
-        model.GoToCommand.Execute(Page.Maker);
         model.Maker.NewName = "Mine FM";
         await model.Maker.CreateCommand.ExecuteAsync(null);
         StationEditor station = model.Maker.Station!;
         await station.Add(station.Lists[0], [Samples.Sound(Music, "one.mp3", "One", "Me")]);
         await station.UsePicture(Samples.Picture(Music, "cover.png", 600, 600, SKColors.Black, SKColors.White));
-        Assert.Equal((false, "Build"), (station.IsCopy, station.BuildText));
-        Task build = station.BuildCommand.ExecuteAsync(null);
-        await Answer(model, "Mine FM is ready", yes: true);
-        await build;
-        model.Maker.CloseStation();
+        Assert.False(station.IsCopy);
+        await station.BuildCommand.ExecuteAsync(null);      // nothing is asked: a built station goes to the stations
+        Assert.Equal((true, null), (station.IsBuilt, model.Toasts.Current));        // the page says it, and what comes next
+        model.UpCommand.Execute(null);
+        Assert.Null(model.Maker.Station);
+        Assert.Empty(model.Drafts);         // it is in the list once, as the station it has become
 
         // No copy is made of it: its songs are better taken from the files they came from.
         StationRow row = Assert.Single(model.Stations);

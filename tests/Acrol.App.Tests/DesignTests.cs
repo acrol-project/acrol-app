@@ -20,9 +20,6 @@ public sealed partial class DesignTests
 {
     private static string Source([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "src", "Acrol.App"));
 
-    /// <summary>Views that still have the look from before the design system. Empty once all are rebuilt.</summary>
-    private static readonly string[] NotRebuiltYet = ["MainWindow.axaml", "MakerView.axaml"];
-
     private static readonly int[] Steps = [0, 4, 8, 12, 16, 24, 32, 48];
 
     [GeneratedRegex(@"\b(Margin|Padding|Spacing|ColumnSpacing|RowSpacing|ItemSpacing|LineSpacing)=""([^""{]*)""")]
@@ -39,7 +36,7 @@ public sealed partial class DesignTests
     public void Views_take_every_colour_size_and_space_from_the_design_system()
     {
         var wrong = new List<string>();
-        foreach (string file in Directory.GetFiles(Path.Combine(Source(), "Views"), "*.axaml").Where(f => !NotRebuiltYet.Contains(Path.GetFileName(f))))
+        foreach (string file in Directory.GetFiles(Path.Combine(Source(), "Views"), "*.axaml"))
         {
             string[] lines = File.ReadAllLines(file);
             for (int i = 0; i < lines.Length; i++)

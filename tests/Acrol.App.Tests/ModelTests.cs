@@ -45,9 +45,9 @@ public sealed class ModelTests : IDisposable
 
         await model.Add([Packs.Write(Downloads, "one", "One FM")]);
         StationRow row = Assert.Single(model.Stations);
-        Assert.Equal(("One FM", "New", "1 song"), (row.Name, row.StateText, row.Details));
+        Assert.Equal(("One FM", "To add", "1 song"), (row.Name, row.StateText, row.Details));
         Assert.True(File.Exists(Path.Combine(Stations, "one.radiopack")));
-        Assert.Equal("1 station to put in the game. You will see every change first.", model.Summary);
+        Assert.Equal("1 station to add to the game. You confirm first.", model.Summary);
         Assert.Empty(_backend.Runs);
 
         Task update = model.UpdateCommand.ExecuteAsync(null);
@@ -60,14 +60,14 @@ public sealed class ModelTests : IDisposable
         await Answer(model, "Update Fake Game?", yes: true);
         await Answer(model, "up to date", yes: true);
         await update;
-        Assert.Equal("Everything is up to date.", model.Summary);
+        Assert.Equal("The game is up to date.", model.Summary);
         Assert.False(model.CanUpdate);
         Assert.Contains("Started.", model.Log);
 
         Task remove = Assert.Single(model.Stations).RemoveCommand.ExecuteAsync(null);
         await Answer(model, "Remove One FM?", yes: true);
         await remove;
-        Assert.Equal("Will be removed", Assert.Single(model.Stations).StateText);
+        Assert.Equal("To remove", Assert.Single(model.Stations).StateText);
         Assert.Equal("Take ACROL out of the game", model.UpdateText);       // sync refuses to run without stations
 
         update = model.UpdateCommand.ExecuteAsync(null);
@@ -164,7 +164,8 @@ public sealed class ModelTests : IDisposable
         Task update = model.UpdateCommand.ExecuteAsync(null);
         for (int i = 0; i < 500 && !(model.Dialog.IsOpen && !model.Dialog.IsWaiting); i++) await Task.Delay(10);
         Assert.True(model.Dialog.NeedsPermission);
-        Assert.Contains("Windows protects the folder of Fake Game", model.Dialog.Text);
+        Assert.Contains("Windows will ask for your permission", Assert.Single(model.Dialog.Notes));
+        Assert.Equal(("The game's own files are not touched.", "1 file will be written", false), (model.Dialog.Text, model.Dialog.ChangesTitle, model.Dialog.ShowsChanges));
         await Answer(model, "Update Fake Game?", yes: true);
         for (int i = 0; i < 500 && model.Dialog.IsWaiting; i++) await Task.Delay(10);
         Assert.False(model.Dialog.NeedsPermission);
