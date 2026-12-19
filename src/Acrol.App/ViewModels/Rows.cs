@@ -21,10 +21,14 @@ public sealed record MissingGameRow(string Name, IAsyncRelayCommand ChooseComman
 /// <summary>A station, or a pack that cannot be used.</summary>
 public sealed class StationRow
 {
-    public StationRow(StationStatus station, PackInfo? pack, Func<StationRow, Task> remove)
+    /// <param name="edit">Opens the station in the station maker.</param>
+    /// <param name="restore">Puts the station back as it came, when the player changed it.</param>
+    public StationRow(StationStatus station, PackInfo? pack, Func<StationRow, Task> remove, Func<StationRow, Task>? edit = null, Func<StationRow, Task>? restore = null)
     {
-        (Name, File, State) = (station.Name, station.File, station.State);
-        Details = pack?.Details ?? (station.File == null ? "No longer in your stations" : "");
+        (Name, File, State, Pack) = (station.Name, station.File, station.State, pack);
+        Details = pack == null ? station.File == null ? "No longer in your stations" : "" : pack.EditOf == null ? pack.Details : pack.Details + ", changed from the original";
+        if (edit != null && File != null && pack != null) EditCommand = new AsyncRelayCommand(() => edit(this));
+        if (restore != null && File != null && pack is { CanRestore: true }) RestoreCommand = new AsyncRelayCommand(() => restore(this));
         StateText = station.State switch
         {
             "current" => "In the game",
@@ -46,6 +50,10 @@ public sealed class StationRow
     public string Name { get; }
     public string Details { get; }
     public string? File { get; }
+
+    /// <summary>What was read from the file. Null for a station that is only in the game, and for a pack that cannot be used.</summary>
+    public PackInfo? Pack { get; }
+
     public string State { get; }
     public string StateText { get; }
     public Bitmap? Logo { get; }
@@ -54,6 +62,11 @@ public sealed class StationRow
     public bool IsBroken => State == "broken";
     public bool IsWaiting => !IsCurrent && !IsBroken;
     public IAsyncRelayCommand RemoveCommand { get; }
+
+    public IAsyncRelayCommand? EditCommand { get; }
+    public bool CanEdit => EditCommand != null;
+    public IAsyncRelayCommand? RestoreCommand { get; }
+    public bool CanRestore => RestoreCommand != null;
 }
 
 /// <summary>Something the game needs.</summary>

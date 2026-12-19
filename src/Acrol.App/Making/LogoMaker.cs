@@ -42,6 +42,17 @@ public static class LogoMaker
         return logo;
     }
 
+    /// <summary>Makes the small logo from the square one.</summary>
+    public static SKBitmap Small(SKBitmap logo)
+    {
+        var small = new SKBitmap(IconSize, IconSize, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(small);
+        canvas.Clear(SKColors.Transparent);
+        using SKImage image = SKImage.FromBitmap(logo);
+        canvas.DrawImage(image, SKRect.Create(IconSize, IconSize), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        return small;
+    }
+
     /// <summary>What shows around and through a picture: its own corners when they are alike, else black, or white behind a dark transparent one.</summary>
     private static SKColor Background(SKBitmap picture)
     {

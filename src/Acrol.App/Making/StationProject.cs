@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Acrol.Authoring;
 using Acrol.Core;
 using Acrol.Core.Packs;
 using Newtonsoft.Json;
@@ -20,6 +21,12 @@ public sealed class StationProject
     private StationProject(string folder, JObject json, string text) => (Folder, Json, _text) = (folder, json, text);
 
     public string Folder { get; }
+
+    /// <summary>
+    /// For a copy of a finished station, unpacked to be changed: the content hash of the station as it came.
+    /// Null for a station that is made here from the player's own files.
+    /// </summary>
+    public string? CopyOf { get; private init; }
     public JObject Json { get; }
     public string Id => (string?)Json["id"] ?? "";
     private string ManifestFile => Path.Combine(Folder, AcrolInfo.ManifestFileName);
@@ -27,9 +34,7 @@ public sealed class StationProject
     /// <summary>Starts a station in a new folder.</summary>
     public static StationProject Create(string parent, string name)
     {
-        string id = Slug(name) ?? "station-" + Guid.NewGuid().ToString("N")[..6];       // a name without Latin letters
-        string folder = Path.Combine(parent, id);
-        for (int i = 2; Directory.Exists(folder) || File.Exists(folder); i++) folder = Path.Combine(parent, $"{id}-{i}");
+        string folder = FreeFolder(parent, Slug(name) ?? "station-" + Guid.NewGuid().ToString("N")[..6]);       // a name without Latin letters
         Directory.CreateDirectory(folder);
         var json = new JObject
         {
@@ -38,6 +43,35 @@ public sealed class StationProject
         var project = new StationProject(folder, json, "");
         project.Save();
         return project;
+    }
+
+    /// <summary>A folder that does not exist yet, named after an id.</summary>
+    public static string FreeFolder(string parent, string id)
+    {
+        string folder = Path.Combine(parent, id);
+        for (int i = 2; Directory.Exists(folder) || File.Exists(folder); i++) folder = Path.Combine(parent, $"{id}-{i}");
+        return folder;
+    }
+
+    /// <summary>Unpacks a finished station into a new folder, to be changed there.</summary>
+    /// <returns>The folder.</returns>
+    public static string Unpack(string pack, string parent, string id)
+    {
+        string folder = FreeFolder(parent, id);
+        Directory.CreateDirectory(parent);
+        PackUnpacker.Unpack(pack, folder);
+        return folder;
+    }
+
+    /// <summary>Which station a folder holds, and of which finished station it is a copy, if any. Nulls when it holds none.</summary>
+    public static (string? Id, string? CopyOf) Describe(string folder)
+    {
+        try
+        {
+            JObject json = JObject.Parse(File.ReadAllText(Path.Combine(folder, AcrolInfo.ManifestFileName)));
+            return (json["id"] is JValue { Type: JTokenType.String } id ? (string?)id : null, PackUnpacker.EditOf(json) ?? PackUnpacker.UnpackedFrom(folder));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException) { return (null, null); }
     }
 
     /// <summary>Opens a folder.</summary>
@@ -52,7 +86,8 @@ public sealed class StationProject
             string text = File.ReadAllText(Path.Combine(folder, AcrolInfo.ManifestFileName));
             using var reader = new JsonTextReader(new StringReader(text)) { DateParseHandling = DateParseHandling.None };
             JObject json = JObject.Load(reader);
-            return json["build"] != null ? (null, "This is a finished station. Open the folder it was made from.") : (new StationProject(folder, json, text), null);
+            if (json["build"] != null) return (null, "This is a finished station. Open the folder it was made from.");
+            return (new StationProject(folder, json, text) { CopyOf = PackUnpacker.EditOf(json) ?? PackUnpacker.UnpackedFrom(folder) }, null);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {

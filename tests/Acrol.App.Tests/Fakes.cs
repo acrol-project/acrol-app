@@ -1,6 +1,10 @@
 using System.IO.Compression;
 using System.Text;
 using Acrol.App.Backends;
+using Acrol.Authoring;
+using Acrol.Core.Packs;
+using Newtonsoft.Json.Linq;
+using SkiaSharp;
 
 namespace Acrol.App.Tests;
 
@@ -91,7 +95,14 @@ internal sealed class FakePlatform : IPlatform
     public void OpenUrl(string url) => Opened.Add(url);
     public void Show(string path) => Opened.Add(path);
     public Task Copy(string text) { Copied = text; return Task.CompletedTask; }
-    public void MoveToRecycleBin(string file) => File.Delete(file);
+    public List<string> Recycled { get; } = [];
+
+    public void MoveToRecycleBin(string path)
+    {
+        Recycled.Add(path);
+        if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+        else File.Delete(path);
+    }
 }
 
 internal static class Packs
@@ -116,5 +127,79 @@ internal static class Packs
         Add("a.ogg", File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "tone.ogg")));
         Add("logo.png", [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 2, 0, 0, 0, 2, 0]);
         return path;
+    }
+
+    /// <summary>
+    /// Writes a station as its author's ACROL would have built it: songs, a host, a jingle and adverts, real pictures
+    /// and a true content hash. The sounds are a generated tone, each with a few bytes of its own after it.
+    /// </summary>
+    public static Task<string> Finished(string folder, string id, string name, string version = "1.0.0", string? file = null) => Task.Run(async () =>
+    {
+        string work = Path.Combine(Path.GetTempPath(), "acrol-test-pack-" + Guid.NewGuid().ToString("N")), raw = Path.Combine(work, id + ".radiopack"), source = Path.Combine(work, "source");
+        Directory.CreateDirectory(work);
+        try
+        {
+            string[] sounds = ["track-one", "track-two", "track-three", "segment-hello", "ident-jingle", "ad-burger", "ad-cars"];
+            using (ZipArchive zip = ZipFile.Open(raw, ZipArchiveMode.Create))
+            {
+                void Add(string entry, byte[] data)
+                {
+                    using Stream s = zip.CreateEntry(entry).Open();
+                    s.Write(data);
+                }
+                string Sound(string sound, int ms) => $"\"file\": \"audio/{sound}.ogg\", \"durationMs\": {ms}, \"loudnessLufs\": -16.1, \"truePeakDb\": -1.5";
+                Add("station.json", Encoding.UTF8.GetBytes($$"""
+                    { "specVersion": "1.0", "id": "{{id}}", "name": "{{name}}", "version": "{{version}}", "x-note": "kept",
+                      "logo": "logo.png", "logoSmall": "logo-small.png", "logoMono": "logo-mono.png",
+                      "hosts": [ { "id": "sam", "name": "Sam" } ],
+                      "tracks": [
+                        { "id": "one", "title": "One", "artist": "A", "introEndMs": 500, {{Sound("track-one", 4000)}} },
+                        { "id": "two", "title": "Two", "artist": "B", {{Sound("track-two", 64000)}} },
+                        { "id": "three", "title": "Three", "artist": "A", {{Sound("track-three", 4000)}} } ],
+                      "segments": [ { "id": "hello", "kind": "chatter", "host": "sam", {{Sound("segment-hello", 4000)}} } ],
+                      "idents": [ { "id": "jingle", "kind": "jingle", {{Sound("ident-jingle", 4000)}} } ],
+                      "ads": [ { "id": "burger", {{Sound("ad-burger", 4000)}} }, { "id": "cars", {{Sound("ad-cars", 4000)}} } ],
+                      "gameContent": { "ads": true, "news": true },
+                      "build": { "tool": "test", "toolVersion": "1", "date": "2026-01-01T00:00:00Z", "contentHash": "sha256:{{new string('0', 64)}}", "loudnessTargetLufs": -16 } }
+                    """));
+                byte[] tone = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "tone.ogg"));
+                foreach (string sound in sounds) Add($"audio/{sound}.ogg", [.. tone, .. Encoding.UTF8.GetBytes($"{id} {version} {sound}")]);
+                Add("logo.png", File.ReadAllBytes(Samples.Picture(work, "logo.png", 512, 512, SKColors.DarkSlateBlue, SKColors.Orange)));
+                Add("logo-small.png", File.ReadAllBytes(Samples.Picture(work, "logo-small.png", 128, 128, SKColors.DarkSlateBlue, SKColors.Orange)));
+                Add("logo-mono.png", File.ReadAllBytes(Samples.Picture(work, "logo-mono.png", 128, 128, SKColors.Transparent, SKColors.White)));
+            }
+
+            // Built once more by the real builder, which copies the sounds, for a hash that is true. The note says where a
+            // folder was unpacked from; without that line, this is an author's own build and not a changed version.
+            PackUnpacker.Unpack(raw, source);
+            string note = Path.Combine(source, ".acrol-built.json");
+            JObject json = JObject.Parse(File.ReadAllText(note));
+            json.Remove("from");
+            File.WriteAllText(note, json.ToString());
+            string path = Path.Combine(folder, (file ?? id) + ".radiopack");
+            Directory.CreateDirectory(folder);
+            File.Delete(path);
+            BuildResult built = await new PackBuilder(null, "1.0.0", _ => { }).BuildAsync(source, PackLoader.Load(source).Pack!, path, CancellationToken.None);
+            Assert.Empty(built.Check.Diagnostics);
+            Assert.Null(PackUnpacker.EditOf(path));
+            return path;
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    });
+
+    /// <summary>Every file of a pack.</summary>
+    public static Dictionary<string, byte[]> Entries(string pack)
+    {
+        using ZipArchive zip = ZipFile.OpenRead(pack);
+        return zip.Entries.ToDictionary(e => e.FullName, e =>
+        {
+            using var memory = new MemoryStream();
+            using Stream s = e.Open();
+            s.CopyTo(memory);
+            return memory.ToArray();
+        });
     }
 }

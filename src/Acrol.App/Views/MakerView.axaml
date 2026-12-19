@@ -4,7 +4,7 @@
   <DockPanel>
     <Border DockPanel.Dock="Top" Classes="notice news" Margin="0,0,0,16" IsVisible="{Binding !CanWork}">
       <StackPanel Spacing="8">
-        <TextBlock Text="{Binding FfmpegProblem}" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding FfmpegText}" TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button Content="Download page" Command="{Binding DownloadFfmpegCommand}" />
           <Button Content="Choose ffmpeg.exe" Command="{Binding ChooseFfmpegCommand}" />
@@ -13,8 +13,8 @@
       </StackPanel>
     </Border>
 
-    <Panel IsEnabled="{Binding CanWork}">
-      <ScrollViewer IsVisible="{Binding IsListShown}">
+    <Panel>
+      <ScrollViewer IsVisible="{Binding IsListShown}" IsEnabled="{Binding CanWork}">
         <StackPanel>
           <TextBlock Classes="title" Text="Station maker" Margin="0,0,0,4" />
           <TextBlock Classes="quiet" TextWrapping="Wrap" Margin="0,0,0,16" Text="Turn your songs into a station. The volume is evened out and silence at both ends is cut for you. Your own files are copied, never changed." />
@@ -69,7 +69,7 @@
               </DockPanel>
 
               <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                <Button Name="BuildButton" DockPanel.Dock="Right" Classes="accent" Content="Build" Command="{Binding BuildCommand}" IsEnabled="{Binding IsReady}" VerticalAlignment="Bottom" Margin="12,0,0,0" />
+                <Button Name="BuildButton" DockPanel.Dock="Right" Classes="accent" Content="{Binding BuildText}" Command="{Binding BuildCommand}" IsEnabled="{Binding IsReady}" VerticalAlignment="Bottom" Margin="12,0,0,0" />
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Classes="quiet" Text="{Binding Summary}" TextWrapping="Wrap" />
                   <ItemsControl ItemsSource="{Binding Problems}">
@@ -84,6 +84,9 @@
 
               <ScrollViewer>
                 <StackPanel Margin="0,0,12,0">
+                  <Border Classes="notice news" Margin="0,0,0,12" IsVisible="{Binding IsCopy}">
+                    <TextBlock Text="{x:Static vm:StationEditor.CopyText}" TextWrapping="Wrap" />
+                  </Border>
                   <Border Classes="row">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
                       <StackPanel Width="212" Spacing="8">
@@ -167,6 +170,7 @@
                     <StackPanel Spacing="8">
                       <DockPanel>
                         <Button Name="AddSoundsButton" DockPanel.Dock="Right" Content="{Binding Shown.AddText}" Command="{Binding AddSoundsCommand}" />
+                        <Button Name="RemoveAllButton" DockPanel.Dock="Right" Content="Remove all" Command="{Binding RemoveAllCommand}" IsVisible="{Binding CanRemoveAll}" Margin="0,0,8,0" />
                         <ItemsControl ItemsSource="{Binding Lists}">
                           <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>

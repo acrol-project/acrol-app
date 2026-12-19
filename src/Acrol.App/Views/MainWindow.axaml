@@ -79,7 +79,11 @@
                           <Border Grid.Column="2" Classes="pill" Classes.good="{Binding IsCurrent}" Classes.news="{Binding IsWaiting}" Classes.bad="{Binding IsBroken}">
                             <TextBlock FontSize="12" Text="{Binding StateText}" />
                           </Border>
-                          <Button Grid.Column="3" Content="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button Content="Restore original" Command="{Binding RestoreCommand}" IsVisible="{Binding CanRestore}" ToolTip.Tip="Put the station back as it was before you changed it" />
+                            <Button Content="Edit" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}" ToolTip.Tip="Open the station in the station maker" />
+                            <Button Content="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" />
+                          </StackPanel>
                         </Grid>
                       </Border>
                     </DataTemplate>

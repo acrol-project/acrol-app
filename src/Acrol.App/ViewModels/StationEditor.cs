@@ -20,7 +20,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     private readonly Dictionary<string, byte[]> _pictures = [];     // not written yet, by file
     private int _changes;
     private SKBitmap? _logoSource, _iconSource;
-    private string? _logoFile, _iconFile;       // written by this app since the station was opened; others are never overwritten
+    private string? _logoFile, _smallFile, _iconFile;       // written by this app since the station was opened; others are never overwritten
     private SoundRow? _playing;
     private CancellationTokenSource? _stopPlaying;
 
@@ -35,7 +35,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
             new SoundList("ads", "ad", "Adverts", "Add adverts", "Your own adverts, played between songs.")
         ];
         foreach (SoundList list in Lists)
-            foreach (JObject entry in project.Entries(list.Key)) list.Rows.Add(new SoundRow(this, list, entry));
+            foreach (JObject entry in project.Entries(list.Key)) list.Rows.Add(new SoundRow(this, list, entry) { Length = Built(entry) });
         _shown = Lists[0];
         _shown.IsShown = true;
         _logo = Existing("logo");
@@ -44,6 +44,16 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
 
     public IReadOnlyList<SoundList> Lists { get; }
     public string Folder => _project.Folder;
+
+    /// <summary>Whether this is a copy of a finished station, opened from the stations to be changed and put back.</summary>
+    public bool IsCopy => _project.CopyOf != null;
+
+    public string BuildText => IsCopy ? "Put in my stations" : "Build";
+    public static string CopyText => "This is a copy of a station from your stations. What you do not touch keeps its sound exactly as it is. When you are done, put it in your stations: it takes the place of the station you opened, and ACROL keeps that one so that you can go back.";
+
+    /// <summary>The length that a finished sound came with. Nothing for the player's own files, which are measured.</summary>
+    private static TimeSpan Built(JObject entry) =>
+        entry["durationMs"] is JValue { Type: JTokenType.Integer } ms && (long)ms is > 0 and < int.MaxValue ? TimeSpan.FromMilliseconds((long)ms) : default;
     internal bool IsSaved { get; private set; } = true;
     internal StationProject Project => _project;
 
@@ -196,7 +206,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     {
         TimeSpan music = Lists[0].Rows.Aggregate(TimeSpan.Zero, (sum, r) => sum + r.Length);
         int songs = Lists[0].Rows.Count;
-        Summary = !IsReady ? "Still to do" : $"Ready to build: {songs} {(songs == 1 ? "song" : "songs")}" + (music == default ? "." : $", {SoundRow.Minutes(music)} of music.");
+        Summary = !IsReady ? "Still to do" : $"{(IsCopy ? "Ready for your stations" : "Ready to build")}: {songs} {(songs == 1 ? "song" : "songs")}" + (music == default ? "." : $", {SoundRow.Minutes(music)} of music.");
     }
 
     private static string Explain(Diagnostic d) => d.Path switch
@@ -299,7 +309,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         SKBitmap logo = LogoMaker.Logo(_logoSource!, _zoom);
         Logo = Put("logo", _logoFile ??= _project.FreeFile("logo", ".png"), logo);
         if (_iconFromLogo) _iconSource = logo;
-        if (_project.Json["logoSmall"] != null) _project.Json.Remove("logoSmall");      // it showed the old one; the build makes a new one
+        using (SKBitmap small = LogoMaker.Small(logo)) Put("logoSmall", _smallFile ??= _project.FreeFile("logo-small", ".png"), small, show: false);     // so that the build has nothing to convert
         OnPropertyChanged(nameof(HasLogo));
     }
 
@@ -315,18 +325,20 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         Icon = Put("logoMono", _iconFile ??= _project.FreeFile("logo-mono", ".png"), icon);
     }
 
-    private Bitmap? Put(string field, string file, SKBitmap picture)
+    private Bitmap? Put(string field, string file, SKBitmap picture, bool show = true)
     {
         byte[] png = LogoMaker.Png(picture);
         _pictures[file] = png;
         _project.Json[field] = file;
         Changed();
-        return Show(png);
+        return show ? Show(png) : null;
     }
 
     // Sounds.
 
-    [ObservableProperty] private SoundList _shown;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRemoveAll))]
+    private SoundList _shown;
 
     [RelayCommand]
     private void ShowList(SoundList list)
@@ -335,13 +347,25 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         Shown = list;
     }
 
+    /// <summary>Host clips, jingles and adverts can be turned off in one go. A station without songs is none.</summary>
+    public bool CanRemoveAll => Shown.Key != "tracks" && Shown.Rows.Count > 0;
+
+    [RelayCommand]
+    private async Task RemoveAll()
+    {
+        SoundList list = Shown;
+        if (_maker.Dialog.IsOpen || list.Key == "tracks" || list.Rows.Count == 0) return;
+        if (!await _maker.Dialog.Ask($"Remove all {list.Title.ToLowerInvariant()}?", $"All {list.Rows.Count} are taken out of the station. Their files stay in its folder.", "Remove all")) return;
+        foreach (SoundRow row in list.Rows.ToList()) Remove(row);
+    }
+
     [RelayCommand]
     private async Task AddSounds() => await Add(Shown, await _maker.Platform.PickFiles(Shown.AddText, "Sound files", SoundFiles.Extensions));
 
     /// <summary>Copies sound files into the station's folder and lists them.</summary>
     public async Task Add(SoundList list, IReadOnlyList<string> files)
     {
-        if (files.Count == 0 || await _maker.GetFfmpeg() is not { } ffmpeg || _maker.Dialog.IsOpen) return;
+        if (files.Count == 0 || _maker.Dialog.IsOpen || await _maker.NeedFfmpeg("Adding sounds") is not { } ffmpeg) return;
         var failed = new List<string>();
         using var stop = new CancellationTokenSource();
         try
@@ -357,6 +381,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         catch (OperationCanceledException) { }      // what was added stays
         _maker.Dialog.Close();
         list.CountChanged();
+        OnPropertyChanged(nameof(CanRemoveAll));
         Changed();
         await Flush();
         if (failed.Count > 0) await _maker.Dialog.Ask("Some files could not be added", "The others are in the station.", "OK", null, warnings: failed);
@@ -423,6 +448,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         _project.Remove(row.List.Key, row.Json);
         row.List.Rows.Remove(row);
         row.List.CountChanged();
+        OnPropertyChanged(nameof(CanRemoveAll));
         Changed();
     }
 
@@ -444,7 +470,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     {
         bool stopOnly = _playing == row;
         StopPlaying();
-        if (stopOnly || await _maker.GetFfmpeg() is not { } ffmpeg) return;
+        if (stopOnly || await _maker.NeedFfmpeg("Listening") is not { } ffmpeg) return;
         using var stop = new CancellationTokenSource();
         string sound = Path.Combine(Path.GetTempPath(), $"acrol-listen-{Guid.NewGuid():N}.wav");
         (_stopPlaying, _playing, row.IsPlaying) = (stop, row, true);

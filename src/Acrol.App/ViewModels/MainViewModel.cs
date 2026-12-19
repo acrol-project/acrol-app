@@ -168,7 +168,7 @@ public sealed partial class MainViewModel : ObservableObject
             Dictionary<string, (DateTime, PackInfo?)> packs = await Task.Run(() => ReadPacks(report));
             if (_readAgain) return;     // something changed meanwhile, perhaps the game: what was read is out of date
             _packs = packs;
-            Stations = [.. report.BrokenPacks.Select(p => new StationRow(p, Remove)), .. report.Stations.Select(s => new StationRow(s, s.File == null ? null : _packs[s.File].Pack, Remove))];
+            Stations = [.. report.BrokenPacks.Select(p => new StationRow(p, Remove)), .. report.Stations.Select(s => new StationRow(s, s.File == null ? null : _packs[s.File].Pack, Remove, Edit, Restore))];
             Report = report;
             Checks = report.Checks.Select(Row).ToList();
             Failure = null;
@@ -283,10 +283,37 @@ public sealed partial class MainViewModel : ObservableObject
                 continue;
             }
             StationStatus? known = Report.Stations.FirstOrDefault(s => s.Id == pack.Id && s.File != null);
-            if (known != null && !replace && !await Dialog.Ask($"Replace {known.Name}?", "You already have this station. The new file takes the place of the old one.", "Replace")) continue;
+            PackInfo? old = known == null ? null : _packs.GetValueOrDefault(known.File!).Pack;
+
+            // A changed version of the station that is there, or of the one that was there before an earlier change.
+            bool changesIt = pack.EditOf != null && old != null && pack.EditOf == (old.EditOf ?? old.ContentHash);
+            bool losesChanges = old?.EditOf != null && !changesIt;
+            if (replace && old != null && pack.ContentHash == old.ContentHash) continue;        // built again without a change
+            if (losesChanges)
+            {
+                if (!await Dialog.Ask($"Replace your version of {known!.Name}?", "You changed this station yourself. The new file takes the place of your version. "
+                    + "Your version goes to the Recycle Bin, with what ACROL kept for it: the original, and the copy in the station maker.", "Replace")) continue;
+            }
+            else if (known != null && (!replace || pack.EditOf != null && !changesIt)
+                && !await Dialog.Ask($"Replace {known.Name}?", "You already have this station. The new file takes the place of the old one.", "Replace")) continue;
+
             string folder = StationsFolder;
-            try { await Task.Run(() => StationFolder.Add(file, folder, known?.File)); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await Dialog.Tell($"{name} cannot be added", e.Message); }
+            try
+            {
+                if (losesChanges)
+                {
+                    Maker.Discard(pack.Id, old!.EditOf!);
+                    if (old.CanRestore) _platform.MoveToRecycleBin(StationFolder.OriginalOf(known!.File!));
+                    StationFolder.Tidy(known!.File!);
+                    _platform.MoveToRecycleBin(known.File!);
+                }
+                await Task.Run(() =>
+                {
+                    if (changesIt && old!.EditOf == null) StationFolder.KeepOriginal(known!.File!);       // so that the player can go back
+                    StationFolder.Add(file, folder, known?.File);
+                });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { await Dialog.Tell($"{name} cannot be added", e.Message); }
             await Refresh();
             if (Report == null) return;
         }
@@ -298,9 +325,41 @@ public sealed partial class MainViewModel : ObservableObject
         await WaitForReading();
         if (IsBusy || Dialog.IsOpen) return;
         string after = row.State is "new" or "broken" ? "" : " It stays in the game until you update the game.";
-        if (!await Dialog.Ask($"Remove {row.Name}?", "Its file goes to the Recycle Bin." + after, "Remove")) return;
-        try { _platform.MoveToRecycleBin(row.File!); }
+        string what = row.CanRestore ? "Its file goes to the Recycle Bin, and so does the original that ACROL kept." : "Its file goes to the Recycle Bin.";
+        if (!await Dialog.Ask($"Remove {row.Name}?", what + after, "Remove")) return;
+        try
+        {
+            _platform.MoveToRecycleBin(row.File!);
+            if (row.CanRestore) _platform.MoveToRecycleBin(StationFolder.OriginalOf(row.File!));
+            StationFolder.Tidy(row.File!);
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { await Dialog.Tell("The file was not removed", e.Message); }
+        await Refresh();
+    }
+
+    /// <summary>Opens a station in the station maker. A station that someone else made is changed in a copy.</summary>
+    private async Task Edit(StationRow row)
+    {
+        await WaitForReading();
+        if (IsBusy || Dialog.IsOpen || row.File is not { } file || row.Pack is not { } pack) return;
+        if (await Maker.EditStation(file, pack)) GoTo(Page.Maker);
+    }
+
+    /// <summary>Puts a station back as it came, in place of the version that the player made of it.</summary>
+    private async Task Restore(StationRow row)
+    {
+        await WaitForReading();
+        if (IsBusy || Dialog.IsOpen || row.File is not { } file || row.Pack is not { EditOf: { } original } pack) return;
+        string after = row.State == "new" ? "" : " The game follows when you update it.";
+        if (!await Dialog.Ask($"Restore the original {row.Name}?", "The station becomes what it was before you changed it. Your version goes to the Recycle Bin, with the copy in the station maker." + after, "Restore")) return;
+        try
+        {
+            if (await Task.Run(() => StationFolder.HashOf(StationFolder.OriginalOf(file))) != original) throw new IOException("The original that ACROL kept is no longer there.");
+            Maker.Discard(pack.Id, original);
+            _platform.MoveToRecycleBin(file);
+            await Task.Run(() => StationFolder.Restore(file));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { await Dialog.Tell("The original was not put back", e.Message); }
         await Refresh();
     }
 

@@ -10,6 +10,7 @@ The window for [ACROL](https://github.com/acrol-project), Arkan's Custom Radio O
 
 - Shows your stations and whether they are in the game. If you have both editions, you switch between them in the app.
 - Adds a station when you drop its `.radiopack` file on the window.
+- Lets you change a station you added: take out a song, turn off the adverts, rename it, add songs of your own.
 - Updates the game, or takes ACROL out of it, after showing every change and asking.
 - Checks what the game needs, and where to get it.
 - Makes stations from your own songs, in the station maker.
@@ -28,9 +29,35 @@ Your own files are copied, never changed. Songs can be MP3, FLAC, WAV, Ogg, Opus
 
 The folder is an ordinary [station folder](https://github.com/acrol-project/acrol-core/blob/main/docs/make-a-station.md), so you can also edit its `station.json` by hand. The app keeps the fields it does not show. Removing a song from the station leaves its file in the folder.
 
-The station maker needs [ffmpeg](https://ffmpeg.org/) 5.1 or newer, which is not included. Playing stations does not.
+The station maker needs [ffmpeg](https://ffmpeg.org/) 5.1 or newer, which is not included. Playing stations does not, and neither does taking things out of a station you added.
 
 Only share stations made from sound you have the right to share.
+
+## Change a station you added
+
+You can change any station in your list, also one that someone else made.
+
+1. On the **Stations** page, press **Edit** next to the station. It opens in the station maker.
+2. Change what you like:
+   - **Remove** next to a song, a host clip, a jingle or an advert takes it out.
+   - **Remove all** turns off all host clips, all jingles or all adverts at once.
+   - The game's own adverts and news are two boxes under **More details**.
+   - The name, the picture and the other details work as for a station of your own.
+   - **Add songs** adds your own songs.
+3. Press **Put in my stations**. Your version takes the place of the station, in the same spot on the radio wheel.
+4. Press **Update game** on the Stations page, as after any change.
+
+Good to know:
+
+- **Nothing loses quality.** Sounds you do not touch are kept exactly as they are. Only songs you add are converted. Changing the volume of a song converts that one song again.
+- **You need ffmpeg only to add sounds, to change a volume, or to listen.** Taking things out, renaming and a new picture work without it.
+- **Your station stays as it is until step 3.** Until then you work on a copy, in `Documents\ACROL\projects`. You can stop and go on later: press **Edit** again.
+- **ACROL keeps the original**, in a folder named `originals` inside your stations folder. **Restore original** on the Stations page puts it back. Your version and the copy then go to the Recycle Bin.
+- **A newer version from the author.** When you add a newer file of a station you changed, ACROL asks first, because the new file replaces your version. Your changes are not carried over: make them again with **Edit**.
+- **Removing** a station you changed also moves the kept original to the Recycle Bin.
+- A station that you made yourself opens in the folder you made it in. No copy is needed there.
+
+A changed station is still its author's work. Ask before you share it.
 
 ## How it works
 

@@ -54,5 +54,9 @@ public sealed class WindowPlatform(Window window) : IPlatform
         if (window.Clipboard is { } clipboard) await clipboard.SetTextAsync(text);
     }
 
-    public void MoveToRecycleBin(string file) => FileSystem.DeleteFile(file, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+    public void MoveToRecycleBin(string path)
+    {
+        if (Directory.Exists(path)) FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+        else FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+    }
 }

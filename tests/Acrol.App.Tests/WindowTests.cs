@@ -223,6 +223,69 @@ public sealed class WindowTests : IDisposable
         }, CancellationToken.None);
     }
 
+    /// <summary>The buttons of a station's row, and the station maker on a computer without ffmpeg.</summary>
+    [Fact]
+    public async Task A_station_is_changed_and_restored_with_the_mouse()
+    {
+        using HeadlessUnitTestSession session = HeadlessUnitTestSession.StartNew(typeof(HeadlessApp));
+        await session.Dispatch(async () =>
+        {
+            await Packs.Finished(Stations, "night-fm", "Night Drive FM");
+            Packs.Write(Stations, "two", "Another station");
+            var backend = new FakeBackend(Stations);
+            backend.InGame["night-fm"] = "Night Drive FM";
+            var window = new MainWindow();
+            var model = new MainViewModel([backend], AppSettings.Load(Path.Combine(_root, "app.json")), new FakePlatform(), Path.Combine(_root, "projects"));
+            model.Maker.LocateFfmpeg = () => null;
+            window.DataContext = model;
+            window.Show();
+            window.Activate();
+            await Until(() => model.Report != null && !model.IsReading && model.Stations.Count == 2);
+            model.Page = Page.Stations;
+
+            void ClickRow(string text)
+            {
+                Dispatcher.UIThread.RunJobs();
+                Button button = window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == text && b.IsEffectivelyVisible);
+                Point middle = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+                window.MouseMove(middle);
+                window.MouseDown(middle, MouseButton.Left);
+                window.MouseUp(middle, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            ClickRow("Edit");
+            await Until(() => model.OnMaker && model.Maker.Station is { IsReady: true } && !model.Dialog.IsOpen);
+            StationEditor station = model.Maker.Station!;
+            Assert.True(station.IsCopy);
+            Picture(window, "edit-copy");
+
+            station.ShowListCommand.Execute(station.Lists[3]);
+            Click(window, "RemoveAllButton");
+            await Until(() => model.Dialog.IsOpen);
+            Picture(window, "edit-remove-all");
+            Click(window, "YesButton");
+            await Until(() => station.Lists[3].Rows.Count == 0 && !model.Dialog.IsOpen);
+            Click(window, "AddSoundsButton");       // nothing to pick, so nothing to say
+            Picture(window, "edit-no-adverts");
+            await station.Flush();
+
+            Click(window, "BuildButton");
+            await Until(() => model.OnStations && model.Stations.Any(s => s.CanRestore) && !model.IsReading);
+            Picture(window, "edit-put-back");
+
+            ClickRow("Restore original");
+            await Until(() => model.Dialog.IsOpen && !model.Dialog.IsWaiting);
+            Picture(window, "edit-restore");
+            Click(window, "YesButton");
+            await Until(() => !model.Dialog.IsOpen && !model.IsReading && model.Stations.Count == 2 && !model.Stations.Any(s => s.CanRestore));
+            Assert.Null(model.Maker.Station);
+            Picture(window, "edit-restored");
+            window.Close();
+            return true;
+        }, CancellationToken.None);
+    }
+
     /// <summary>Opens a copy of a real station, when ACROL_STATION names its folder.</summary>
     [FfmpegFact]
     public async Task A_real_station_can_be_looked_at()
