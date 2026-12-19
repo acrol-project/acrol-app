@@ -439,7 +439,7 @@ public sealed class WindowTests : IDisposable
             Control row = window.GetVisualDescendants().OfType<Button>().First(b => AutomationProperties.GetName(b) == "Night Drive FM");
             row.Focus(NavigationMethod.Tab);
             Dispatcher.UIThread.RunJobs();
-            Assert.True(row.IsFocused && row.IsKeyboardFocusWithin);
+            Assert.Same(row, window.FocusManager?.GetFocusedElement());
             Assert.NotNull(row.FocusAdorner);                           // the ring that shows where the keyboard is
             Picture(window, "keyboard-row", all: true);
 

@@ -42,6 +42,7 @@ public sealed class StationRow
         };
         if (pack?.Logo is { } logo) Logo = StationEditor.Show(logo);
         RemoveCommand = new AsyncRelayCommand(() => remove(this));
+        Key = string.Join('|', State, Name, Details, File, pack?.ContentHash, pack?.EditOf, pack?.CanRestore);
     }
 
     public StationRow(BrokenPack pack, Func<StationRow, Task> remove, Action<string>? show = null)
@@ -49,6 +50,7 @@ public sealed class StationRow
         if (show != null) ShowCommand = new RelayCommand(() => show(pack.File));
         (Name, File, State, StateText, Details) = (Path.GetFileName(pack.File), pack.File, "broken", "Unusable", pack.Message);
         RemoveCommand = new AsyncRelayCommand(() => remove(this));
+        Key = string.Join('|', State, File, Details);
     }
 
     /// <summary>A station that is being made and was never put in the stations folder.</summary>
@@ -59,7 +61,14 @@ public sealed class StationRow
         EditCommand = project.OpenCommand;
         RemoveCommand = new AsyncRelayCommand(() => remove(this));
         ShowCommand = new RelayCommand(() => show(project.Folder));
+        Key = string.Join('|', State, Name, Folder, project.Logo == null ? "" : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(project.Logo)));
     }
+
+    /// <summary>Everything the row shows. Two rows with the same key look and act the same.</summary>
+    public string Key { get; }
+
+    /// <summary>Whether a list that was read again shows the same as the one on screen. That one is kept then: its rows keep the keyboard's place.</summary>
+    public static bool Same(IReadOnlyList<StationRow> a, IReadOnlyList<StationRow> b) => a.Select(r => r.Key).SequenceEqual(b.Select(r => r.Key));
 
     public string Name { get; }
     public string Details { get; }

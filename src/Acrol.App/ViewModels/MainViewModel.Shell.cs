@@ -85,13 +85,21 @@ public sealed partial class MainViewModel
     /// <summary>Whether there is nothing at all to show yet.</summary>
     public bool IsEmpty => HasNoStations && Drafts.Count == 0;
 
-    partial void OnStationsChanged(IReadOnlyList<StationRow> value) => ListDrafts();
+    partial void OnStationsChanged(IReadOnlyList<StationRow> value)
+    {
+        IReadOnlyList<StationRow> before = Drafts;
+        ListDrafts();
+        if (!ReferenceEquals(before, Drafts)) return;      // the new drafts have told the list already
+        OnPropertyChanged(nameof(Rows));
+        OnPropertyChanged(nameof(IsEmpty));
+    }
 
     private void ListDrafts()
     {
         // A folder is no draft when the station made from it is in the list: that station opens it.
         bool Listed(ProjectRow p) => Stations.Any(s => s.Pack is { } pack && pack.Id == p.Id && (p.CopyOf == null ? pack.EditOf == null : p.CopyOf == (pack.EditOf ?? pack.ContentHash)));
-        Drafts = Maker.Projects.Where(p => !Listed(p)).Select(p => new StationRow(p, RemoveDraft, _platform.Show)).ToList();
+        List<StationRow> drafts = Maker.Projects.Where(p => !Listed(p)).Select(p => new StationRow(p, RemoveDraft, _platform.Show)).ToList();
+        if (!StationRow.Same(drafts, Drafts)) Drafts = drafts;
     }
 
     private async Task RemoveDraft(StationRow row)

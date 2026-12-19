@@ -167,7 +167,8 @@ public sealed partial class MainViewModel : ObservableObject
             Dictionary<string, (DateTime, PackInfo?)> packs = await Task.Run(() => ReadPacks(report));
             if (_readAgain) return;     // something changed meanwhile, perhaps the game: what was read is out of date
             _packs = packs;
-            Stations = [.. report.BrokenPacks.Select(p => new StationRow(p, Remove, _platform.Show)), .. report.Stations.Select(s => new StationRow(s, s.File == null ? null : _packs[s.File].Pack, Remove, Edit, Restore, _platform.Show))];
+            StationRow[] stations = [.. report.BrokenPacks.Select(p => new StationRow(p, Remove, _platform.Show)), .. report.Stations.Select(s => new StationRow(s, s.File == null ? null : _packs[s.File].Pack, Remove, Edit, Restore, _platform.Show))];
+            if (!StationRow.Same(stations, Stations)) Stations = stations;
             Report = report;
             Checks = report.Checks.Select(Row).ToList();
             Failure = null;
