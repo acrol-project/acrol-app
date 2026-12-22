@@ -131,4 +131,51 @@ public sealed partial class DesignTests
             return Task.CompletedTask;
         }, CancellationToken.None);
     }
+
+    /// <summary>The accent can change while the app is open: Settings, or Windows itself. Everything that shows it follows.</summary>
+    [Fact]
+    public async Task Another_accent_reaches_every_control_at_once()
+    {
+        using HeadlessUnitTestSession session = HeadlessUnitTestSession.StartNew(typeof(HeadlessApp));
+        await session.Dispatch(() =>
+        {
+            Application app = Application.Current!;
+            foreach (ThemeVariant theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+            {
+                app.RequestedThemeVariant = theme;
+                var main = new Button { Classes = { "primary" }, Content = "Build" };
+                var tick = new CheckBox { IsChecked = true };
+                var window = new Window { Width = 1100, Height = 1560, Content = new GalleryView() };
+                var small = new Window { Width = 300, Height = 120, Content = new StackPanel { Children = { main, tick } } };
+                window.Show();
+                small.Show();
+                Dispatcher.UIThread.RunJobs();
+                Avalonia.Media.Color Background() => ((Avalonia.Media.ISolidColorBrush)main.Background!).Color;
+                Avalonia.Media.Color before = Background();
+
+                foreach ((string name, string colour) in new[] { ("windows-blue", "#0078D4"), ("yellow", "#FFB900"), ("pink", "#C43A8B") })
+                {
+                    Design.Accents.Apply(app, Avalonia.Media.Color.Parse(colour));
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.True(app.Resources.TryGetResource("Accent", theme, out object? accent));
+                    Assert.Equal(((Avalonia.Media.ISolidColorBrush)accent!).Color, Background());
+                    Assert.NotEqual(before, Background());
+                    Assert.True(app.Resources.TryGetResource("Color.Accent", theme, out object? fluent));
+                    Assert.True(small.TryFindResource("SystemAccentColor", theme, out object? system));       // what tick boxes and sliders use
+                    Assert.Equal(fluent, system);
+                    using WriteableBitmap? frame = window.CaptureRenderedFrame();
+                    if (frame != null && Environment.GetEnvironmentVariable("ACROL_SCREENSHOTS") is { Length: > 0 } folder)
+                        frame.Save(Path.Combine(folder, $"accent-{name}-{theme.Key.ToString()!.ToLowerInvariant()}.png"), new PngBitmapEncoderOptions());
+                }
+                // And back to the one the app starts with.
+                Design.Accents.Apply(app, Design.Accents.Fallback);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(before, Background());
+                window.Close();
+                small.Close();
+            }
+            app.RequestedThemeVariant = ThemeVariant.Default;
+            return Task.CompletedTask;
+        }, CancellationToken.None);
+    }
 }

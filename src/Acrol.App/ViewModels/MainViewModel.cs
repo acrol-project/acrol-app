@@ -34,6 +34,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (e.PropertyName == nameof(MakerViewModel.Projects)) ListDrafts();
         };
         platform.SetTheme(settings.Theme);
+        platform.SetAccent(settings.Accent);
     }
 
     public Dialog Dialog { get; } = new();

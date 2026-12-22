@@ -80,6 +80,7 @@ public sealed partial class SoundRow : ObservableObject
             if (number == 0) Json.Remove("gainDb");
             else Json["gainDb"] = number == decimal.Truncate(number) ? new JValue((int)number) : new JValue(number);
             _owner.Changed();
+            _owner.VolumeChanged(this);
             OnPropertyChanged();
             OnPropertyChanged(nameof(VolumeSteps));
             OnPropertyChanged(nameof(VolumeText));
@@ -95,6 +96,15 @@ public sealed partial class SoundRow : ObservableObject
 
     [RelayCommand]
     private void ResetVolume() => Volume = 0;
+
+    /// <summary>One decibel up or down: a step that can just be heard.</summary>
+    [RelayCommand]
+    private void Louder() => Volume = Math.Min(MostVolume, (Volume ?? 0) + 1);
+
+    [RelayCommand]
+    private void Quieter() => Volume = Math.Max(-MostVolume, (Volume ?? 0) - 1);
+
+    public const int MostVolume = 24;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LengthText), nameof(Hint))]

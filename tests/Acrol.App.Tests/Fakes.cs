@@ -91,12 +91,17 @@ internal sealed class FakePlatform : IPlatform
     public Task<string?> PickFolder(string title) => Task.FromResult(Choice);
     public Task<string?> PickFile(string title, string name) => Task.FromResult(Choice);
     public Task<IReadOnlyList<string>> PickFiles(string title, string kind, IReadOnlyList<string> extensions, bool several) => Task.FromResult<IReadOnlyList<string>>([.. Files]);
-    public void Play(string? file) => Playing = file;
+    /// <summary>How much louder than its file the sound plays, as it was last set.</summary>
+    public double Gain { get; private set; }
+    public void Play(string? file, double gainDb = 0) => (Playing, Gain) = (file, gainDb);
+    public void SetGain(double gainDb) => Gain = gainDb;
     public void OpenUrl(string url) => Opened.Add(url);
     public void Show(string path) => Opened.Add(path);
     public Task Copy(string text) { Copied = text; return Task.CompletedTask; }
     public string? Theme { get; private set; }
     public void SetTheme(string? theme) => Theme = theme;
+    public string? Accent { get; private set; } = "never set";
+    public void SetAccent(string? accent) => Accent = accent;
     public List<string> Recycled { get; } = [];
 
     public void MoveToRecycleBin(string path)

@@ -44,51 +44,73 @@
               <!-- Identity: what the player sees of the station in the game. -->
               <ScrollViewer IsVisible="{Binding OnIdentity}">
                 <StackPanel Spacing="12" Margin="0,0,12,0">
-                  <d:Field Label="Name">
+                  <d:Field Label="Name" IsRequired="True" Help="What the station is called on the radio wheel. Up to 40 characters.">
                     <TextBox Name="NameBox" Text="{Binding Name}" MaxLength="40" />
                   </d:Field>
                   <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                    <d:Field Label="Frequency">
+                    <d:Field Label="Frequency" Help="Optional. Where the station would be on the dial, such as 98.4 FM. Up to 16 characters. Saved with the station; GTA V does not show it.">
                       <TextBox Text="{Binding Frequency}" PlaceholderText="98.4 FM" MaxLength="16" />
                     </d:Field>
-                    <d:Field Grid.Column="1" Label="Genre">
+                    <d:Field Grid.Column="1" Label="Genre" Help="Optional. The kind of music or talk, in a word or two: rock, talk, synthwave. Saved with the station; GTA V does not show it.">
                       <TextBox Text="{Binding Genre}" MaxLength="40" />
                     </d:Field>
                   </Grid>
-                  <d:Field Label="Tagline">
+                  <d:Field Label="Tagline" Help="Optional. One short line about the station, up to 120 characters. Saved with the station; GTA V does not show it.">
                     <TextBox Text="{Binding Tagline}" MaxLength="120" />
                   </d:Field>
 
+                  <!-- Two pictures, each with what belongs to it: the logo in colour, and the icon that the game draws on its radio wheel. -->
                   <TextBlock Classes="heading" Text="Pictures" Margin="0,12,0,0" />
-                  <WrapPanel ItemSpacing="24" LineSpacing="12">
-                    <StackPanel Orientation="Horizontal" Spacing="16">
-                      <StackPanel Spacing="4">
-                        <Border Classes="picture" Width="112" Height="112">
+                  <Border Name="LogoCard" Classes="card">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                      <Border Classes="picture" Width="96" Height="96" VerticalAlignment="Top">
+                        <Panel>
+                          <PathIcon Classes="muted large" Data="{DynamicResource Icon.Picture}" IsVisible="{Binding !HasLogo}" />
                           <Image Source="{Binding Logo}" Stretch="Uniform" />
-                        </Border>
-                        <TextBlock Classes="caption" Text="Logo" HorizontalAlignment="Center" />
-                      </StackPanel>
-                      <StackPanel Spacing="4" VerticalAlignment="Bottom">
-                        <Border Classes="wheel" Width="72" Height="72">
-                          <Image Source="{Binding Icon}" Stretch="Uniform" />
-                        </Border>
-                        <TextBlock Classes="caption" Text="Radio wheel" HorizontalAlignment="Center" />
-                      </StackPanel>
-                    </StackPanel>
-                    <StackPanel Spacing="8" Width="240">
-                      <Button Name="LogoButton" d:Ui.Icon="{DynamicResource Icon.Picture}" Content="Choose picture" Command="{Binding ChooseLogoCommand}" />
-                      <StackPanel Spacing="4" IsVisible="{Binding HasLogo}">
-                        <d:Field Label="Picture size" IsVisible="{Binding CanZoom}">
-                          <Slider Name="ZoomSlider" Minimum="0.4" Maximum="2.5" SmallChange="0.05" LargeChange="0.2" Value="{Binding Zoom}" />
+                        </Panel>
+                      </Border>
+                      <StackPanel Grid.Column="1" Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Classes="strong" Text="Logo" VerticalAlignment="Center" />
+                          <TextBlock Classes="required" Text="Required" VerticalAlignment="Center" />
+                          <d:HelpTip About="the logo" Text="The station's picture, in colour. ACROL shows it in your list of stations. Any PNG, JPEG, WebP, BMP or GIF picture: it is cut to a square." />
+                        </StackPanel>
+                        <TextBlock Classes="muted" Text="In colour. Shown in your list of stations." TextWrapping="Wrap" />
+                        <Button Name="LogoButton" d:Ui.Icon="{DynamicResource Icon.Picture}" Content="{Binding LogoButtonText}" Command="{Binding ChooseLogoCommand}" HorizontalAlignment="Left" />
+                        <d:Field Label="Zoom" MaxWidth="240" HorizontalAlignment="Left" IsVisible="{Binding CanZoom}">
+                          <Slider Name="ZoomSlider" Width="240" Minimum="0.4" Maximum="2.5" SmallChange="0.05" LargeChange="0.2" Value="{Binding Zoom}" />
                         </d:Field>
-                        <d:Field Label="White in the wheel icon">
-                          <Slider Name="IconSlider" Minimum="0.02" Maximum="0.98" SmallChange="0.02" LargeChange="0.1" Value="{Binding IconLevel}" />
-                        </d:Field>
-                        <CheckBox Content="Swap black and white" IsChecked="{Binding IconInverted}" />
-                        <Button Classes="subtle" d:Ui.Icon="{DynamicResource Icon.Picture}" Content="Other picture for the icon" Command="{Binding ChooseIconCommand}" />
                       </StackPanel>
-                    </StackPanel>
-                  </WrapPanel>
+                    </Grid>
+                  </Border>
+                  <Border Name="IconCard" Classes="card">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                      <Border Classes="wheel" Width="96" Height="96" VerticalAlignment="Top">
+                        <Image Source="{Binding Icon}" Stretch="Uniform" />
+                      </Border>
+                      <StackPanel Grid.Column="1" Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Classes="strong" Text="Radio wheel icon" VerticalAlignment="Center" />
+                          <d:HelpTip About="the radio wheel icon" Text="What the game draws on its radio wheel: round, small, and only white on black. ACROL makes it from the logo. If the logo does not read well that way, use another picture for the icon: a simple, bold shape works best." />
+                        </StackPanel>
+                        <TextBlock Classes="muted" Text="White on black, as on the game's radio wheel. Made once you choose a logo." TextWrapping="Wrap" IsVisible="{Binding !HasLogo}" />
+                        <StackPanel Spacing="8" IsVisible="{Binding HasLogo}">
+                          <TextBlock Classes="muted" TextWrapping="Wrap">
+                            <Run Text="White on black, as on the game's radio wheel." />
+                            <Run Text="{Binding IconSourceText, Mode=OneWay}" />
+                          </TextBlock>
+                          <d:Field Label="How much is white" MaxWidth="240" HorizontalAlignment="Left">
+                            <Slider Name="IconSlider" Width="240" Minimum="0.02" Maximum="0.98" SmallChange="0.02" LargeChange="0.1" Value="{Binding IconLevel}" />
+                          </d:Field>
+                          <CheckBox Content="Swap black and white" IsChecked="{Binding IconInverted}" />
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Name="IconButton" d:Ui.Icon="{DynamicResource Icon.Picture}" Content="Use another picture" Command="{Binding ChooseIconCommand}" />
+                            <Button Name="IconFromLogoButton" Classes="subtle" d:Ui.Icon="{DynamicResource Icon.Undo}" Content="Use the logo" Command="{Binding UseLogoForIconCommand}" IsVisible="{Binding HasOwnIcon}" />
+                          </StackPanel>
+                        </StackPanel>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
                 </StackPanel>
               </ScrollViewer>
 
@@ -111,11 +133,14 @@
                   </Button>
                 </Grid>
                 <Border DockPanel.Dock="Top" Classes="row" Padding="0,4" IsVisible="{Binding Shown.HasRows}">
-                  <Grid ColumnDefinitions="32,*,*,48,80,32" ColumnSpacing="8">
+                  <Grid ColumnDefinitions="32,*,*,48,116,32" ColumnSpacing="8">
                     <TextBlock Grid.Column="1" Classes="heading" Text="{Binding Shown.ColumnOne}" Margin="8,0,0,0" />
                     <TextBlock Grid.Column="2" Classes="heading" Text="{Binding Shown.ColumnTwo}" Margin="8,0,0,0" />
                     <TextBlock Grid.Column="3" Classes="heading" Text="Length" HorizontalAlignment="Right" />
-                    <TextBlock Grid.Column="4" Classes="heading" Text="Volume" HorizontalAlignment="Center" />
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
+                      <TextBlock Classes="heading" Text="Volume" VerticalAlignment="Center" />
+                      <d:HelpTip About="the volume" Text="ACROL already brings every sound to the same loudness. Change this only for one that should stand out or stay in the background: each step is 1 dB, from -24 to +24. Press play and change it: you hear it at once, as loud as it will be in the game." />
+                    </StackPanel>
                   </Grid>
                 </Border>
                 <ScrollViewer>
@@ -125,7 +150,7 @@
                         <DataTemplate x:DataType="vm:SoundRow">
                           <Border Classes="row" Padding="0,4">
                             <StackPanel Spacing="4">
-                              <Grid ColumnDefinitions="32,*,*,48,80,32" ColumnSpacing="8">
+                              <Grid ColumnDefinitions="32,*,*,48,116,32" ColumnSpacing="8">
                                 <Panel>
                                   <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Play}" d:Ui.Hint="Listen" Command="{Binding PlayCommand}" IsVisible="{Binding !IsPlaying}" />
                                   <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Stop}" d:Ui.Hint="Stop" Command="{Binding PlayCommand}" IsVisible="{Binding IsPlaying}" Foreground="{DynamicResource Accent}" />
@@ -135,7 +160,12 @@
                                 <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding File}" Margin="8,0,0,0" IsVisible="{Binding !IsSong}" />
                                 <TextBox Grid.Column="2" Classes="inline" Text="{Binding HostName}" PlaceholderText="Name of the host" MaxLength="60" AutomationProperties.Name="Host" IsVisible="{Binding IsClip}" />
                                 <TextBlock Grid.Column="3" Classes="muted num" Text="{Binding LengthText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                <Button Grid.Column="4" Classes="subtle small" Classes.changed="{Binding HasVolume}" Content="{Binding VolumeText}" HorizontalAlignment="Stretch" ToolTip.Tip="Louder or quieter than the rest" AutomationProperties.Name="Volume">
+                                <!-- Minus at the left, plus at the right, and the number between them opens a slider. -->
+                                <Border Grid.Column="4" Classes="stepper">
+                                <Grid ColumnDefinitions="28,*,28">
+                                  <Button Classes="icon small" d:Ui.Icon="{DynamicResource Icon.Subtract}" d:Ui.Hint="Quieter" Command="{Binding QuieterCommand}" />
+                                  <Button Grid.Column="2" Classes="icon small" d:Ui.Icon="{DynamicResource Icon.Add}" d:Ui.Hint="Louder" Command="{Binding LouderCommand}" />
+                                  <Button Grid.Column="1" Classes="subtle small tight" Classes.changed="{Binding HasVolume}" Content="{Binding VolumeText}" HorizontalAlignment="Stretch" ToolTip.Tip="Open the slider" AutomationProperties.Name="Volume">
                                   <Button.Flyout>
                                     <Flyout Placement="BottomEdgeAlignedRight">
                                       <StackPanel Width="240" Spacing="8">
@@ -148,7 +178,9 @@
                                       </StackPanel>
                                     </Flyout>
                                   </Button.Flyout>
-                                </Button>
+                                  </Button>
+                                </Grid>
+                                </Border>
                                 <Button Grid.Column="5" Classes="icon" d:Ui.Icon="{DynamicResource Icon.Remove}" d:Ui.Hint="Remove" Command="{Binding RemoveCommand}" />
                               </Grid>
                               <Grid ColumnDefinitions="32,Auto,*" ColumnSpacing="8" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -176,19 +208,25 @@
               <ScrollViewer IsVisible="{Binding OnOptions}">
                 <StackPanel Spacing="12" Margin="0,0,12,0">
                   <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                    <d:Field Label="Language">
+                    <d:Field Label="Language" Help="Optional. The language of the station, as a code: en, fr, fr-CA. Saved with the station; GTA V does not use it.">
                       <TextBox Text="{Binding Language}" PlaceholderText="en" MaxLength="16" />
                     </d:Field>
-                    <d:Field Grid.Column="1" Label="Version">
+                    <d:Field Grid.Column="1" Label="Version" Help="Optional. Your own number for this version of the station, such as 1.0.0. Raise it when you share a newer one.">
                       <TextBox Text="{Binding Version}" PlaceholderText="1.0.0" MaxLength="32" />
                     </d:Field>
                   </Grid>
-                  <d:Field Label="Credits" Hint="One per line">
+                  <d:Field Label="Credits" Hint="One per line" Help="Optional. Who made the station: one name per line.">
                     <TextBox Text="{Binding Authors}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" />
                   </d:Field>
                   <TextBlock Classes="heading" Text="From the game" Margin="0,12,0,0" />
-                  <CheckBox Content="Play the game's adverts too" IsChecked="{Binding GameAds}" />
-                  <CheckBox Content="Play the game's news too" IsChecked="{Binding GameNews}" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <CheckBox Content="Play the game's adverts too" IsChecked="{Binding GameAds}" />
+                    <d:HelpTip About="the game's adverts" Text="Optional. The game adds its own adverts between your songs, as on its own stations. Your adverts play as well." />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <CheckBox Content="Play the game's news too" IsChecked="{Binding GameNews}" />
+                    <d:HelpTip About="the game's news" Text="Optional. The game adds its own news reports between your songs, as on its own stations." />
+                  </StackPanel>
                 </StackPanel>
               </ScrollViewer>
             </Panel>

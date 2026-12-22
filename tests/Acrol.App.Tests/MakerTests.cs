@@ -335,6 +335,91 @@ public sealed class MakerTests : IDisposable
     }
 
     [FfmpegFact]
+    public async Task Listening_is_as_loud_as_the_station_will_be_and_follows_the_volume()
+    {
+        MainViewModel model = await Start();
+        StationEditor station = await Create(model, "Loud FM");
+        await station.Add(station.Lists[0], [Samples.Sound(Music, "a.mp3", "A", "A", seconds: 30)]);
+        SoundRow song = station.Lists[0].Rows[0];
+        Ffmpeg ffmpeg = await Ffmpeg.FindAsync(Ffmpeg.Locate()!, CancellationToken.None);
+        double measured = (await ffmpeg.MeasureAsync(Path.Combine(station.Folder, song.File), CancellationToken.None)).Lufs;
+
+        song.Volume = 3;
+        Task listening = song.PlayCommand.ExecuteAsync(null);
+        for (int i = 0; i < 1000 && _platform.Playing == null; i++) await Task.Delay(10);
+        // What ffmpeg measures for the build and what the app measures for listening agree, so both bring the song to the same loudness.
+        Assert.Equal(PackBuilder.TargetLufs - measured + 3, _platform.Gain, 0.5);
+
+        double before = _platform.Gain;
+        song.LouderCommand.Execute(null);
+        Assert.Equal(4m, song.Volume);
+        Assert.Equal(before + 1, _platform.Gain, 6);
+        song.QuieterCommand.Execute(null);
+        song.QuieterCommand.Execute(null);
+        Assert.Equal(before - 1, _platform.Gain, 6);
+        song.VolumeSteps = -10;                 // the slider
+        Assert.Equal(before - 13, _platform.Gain, 6);
+        song.ResetVolumeCommand.Execute(null);
+        Assert.Equal(before - 3, _platform.Gain, 6);
+
+        song.PlayCommand.Execute(null);         // stop
+        await listening;
+        double stopped = _platform.Gain;
+        song.LouderCommand.Execute(null);       // nothing plays: nothing to follow
+        Assert.Equal(stopped, _platform.Gain);
+    }
+
+    [Fact]
+    public async Task The_wheel_icon_says_what_it_is_made_from()
+    {
+        MainViewModel model = await Start();
+        StationEditor station = await Create(model, "Icon FM");
+        Assert.Equal(("Choose picture", false), (station.LogoButtonText, station.HasLogo));
+        _platform.Files.Add(Samples.Picture(Music, "cover.png", 600, 600, SKColors.Navy, SKColors.Gold));
+        await station.ChooseLogoCommand.ExecuteAsync(null);
+        Assert.Equal(("Change picture", "Made from the logo.", false), (station.LogoButtonText, station.IconSourceText, station.HasOwnIcon));
+
+        _platform.Files.Clear();
+        _platform.Files.Add(Samples.Picture(Music, "mark.png", 300, 300, SKColors.White, SKColors.Black));
+        await station.ChooseIconCommand.ExecuteAsync(null);
+        Assert.Equal(("Made from another picture.", true), (station.IconSourceText, station.HasOwnIcon));
+        byte[] Icon() { Assert.True(station.Save()); return File.ReadAllBytes(Path.Combine(station.Folder, (string)station.Project.Json["logoMono"]!)); }
+        byte[] own = Icon();
+        station.Zoom = 1.5;         // the logo changes; an icon with its own picture does not
+        Assert.Equal(own, Icon());
+
+        station.UseLogoForIconCommand.Execute(null);
+        Assert.Equal(("Made from the logo.", false), (station.IconSourceText, station.HasOwnIcon));
+        Assert.NotEqual(own, Icon());
+
+        // Opened again: what the icon was made from is not kept, and the card does not pretend to know.
+        string folder = station.Folder;
+        model.Maker.CloseStation();
+        await model.Maker.OpenStation(folder);
+        station = model.Maker.Station!;
+        Assert.Equal("Changing it here makes it again from the logo.", station.IconSourceText);
+        station.IconLevel = 0.3;
+        Assert.Equal("Made from the logo.", station.IconSourceText);
+    }
+
+    [Fact]
+    public async Task The_volume_goes_up_and_down_by_one_and_stops_at_its_ends()
+    {
+        MainViewModel model = await Start();
+        StationEditor station = await Create(model, "Steps FM");
+        var song = new SoundRow(station, station.Lists[0], new Newtonsoft.Json.Linq.JObject { ["id"] = "a", ["file"] = "audio/a.ogg", ["title"] = "A", ["artist"] = "A" });
+        Assert.Equal(("0 dB", false), (song.VolumeText, song.HasVolume));
+        song.LouderCommand.Execute(null);
+        Assert.Equal(("+1 dB", true, 1), (song.VolumeText, song.HasVolume, (int?)song.Json["gainDb"]));
+        song.QuieterCommand.Execute(null);
+        Assert.Null(song.Json["gainDb"]);       // 0 is not written
+        for (int i = 0; i < 30; i++) song.QuieterCommand.Execute(null);
+        Assert.Equal("-24 dB", song.VolumeText);
+        for (int i = 0; i < 60; i++) song.LouderCommand.Execute(null);
+        Assert.Equal("+24 dB", song.VolumeText);
+    }
+
+    [FfmpegFact]
     public async Task A_build_can_be_stopped()
     {
         MainViewModel model = await Start();

@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Acrol.App.ViewModels" xmlns:b="using:Acrol.App.Backends" xmlns:v="using:Acrol.App.Views" xmlns:d="using:Acrol.App.Design"
         x:Class="Acrol.App.Views.MainWindow" x:DataType="vm:MainViewModel"
-        Title="ACROL" Icon="/Assets/acrol.ico" Width="980" Height="700" MinWidth="820" MinHeight="460"
+        Title="ACROL" Icon="/Assets/acrol.ico" Width="980" Height="700" MinWidth="900" MinHeight="460"
         WindowStartupLocation="CenterScreen" DragDrop.AllowDrop="True">
   <!-- The frame: the side bar that says where you are, the page, and what lies over both. Each page is a view of its own. -->
   <Panel>

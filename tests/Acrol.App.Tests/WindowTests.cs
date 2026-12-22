@@ -110,6 +110,7 @@ public sealed class WindowTests : IDisposable
             Click(window, "SettingsTab");
             Assert.True(model.OnSettings);
             Picture(window, "settings", all: true);
+            Assert.Contains(window.GetVisualDescendants().OfType<ComboBox>(), b => b.Name == "AccentBox" && b.SelectedIndex == 0 && b.ItemCount == 6);
             Click(window, "StationsTab");
             Picture(window, "stations-unusable");
             File.Delete(Path.Combine(Stations, "broken.radiopack"));
@@ -240,6 +241,23 @@ public sealed class WindowTests : IDisposable
             Click(window, "LogoButton");
             await Until(() => station.Icon != null && station.Problems.Count == 1);
             Picture(window, "editor-identity", all: true);
+            // What must be filled in says so, to the eye and to a screen reader, and every field explains itself.
+            TextBox nameBox = window.GetVisualDescendants().OfType<TextBox>().First(b => AutomationProperties.GetName(b) == "Name, required");
+            Assert.StartsWith("What the station is called", AutomationProperties.GetHelpText(nameBox));
+            Assert.Contains(window.GetVisualDescendants().OfType<Acrol.App.Design.HelpTip>(), h => AutomationProperties.GetName(h) == "About Frequency" && h.Text!.StartsWith("Optional."));
+            // The logo and the icon of the radio wheel are two things, each with its own picture and its own controls.
+            Assert.Equal(("Change picture", "Made from the logo.", false), (station.LogoButtonText, station.IconSourceText, station.HasOwnIcon));
+            platform.Files.Clear();
+            platform.Files.Add(Samples.Picture(music, "mark.png", 300, 300, SkiaSharp.SKColors.White, SkiaSharp.SKColors.Black));
+            window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "IconCard").BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+            Click(window, "IconButton");
+            await Until(() => station.HasOwnIcon);
+            Assert.Equal("Made from another picture.", station.IconSourceText);
+            Picture(window, "editor-icon", all: true);
+            Click(window, "IconFromLogoButton");
+            await Until(() => !station.HasOwnIcon);
+            platform.Files.Clear();
 
             // The bar leads to what is left.
             Click(window, "NextButton");
@@ -251,6 +269,21 @@ public sealed class WindowTests : IDisposable
             await Until(() => station.Lists[0].Rows.Count == 2 && !model.Dialog.IsOpen && station.Problems.Count == 1);
             Assert.Equal((SectionMark.Done, SectionMark.Problem, SectionMark.None), (station.Identity.Mark, station.Songs.Mark, station.Clips.Mark));
             Picture(window, "editor-songs", all: true);
+            // Minus at the left, plus at the right, and the number between them opens the slider.
+            SoundRow first = station.Lists[0].Rows[0];
+            Button louder = window.GetVisualDescendants().OfType<Button>().First(b => AutomationProperties.GetName(b) == "Louder");
+            Button quieter = window.GetVisualDescendants().OfType<Button>().First(b => AutomationProperties.GetName(b) == "Quieter");
+            Button volume = window.GetVisualDescendants().OfType<Button>().First(b => AutomationProperties.GetName(b) == "Volume");
+            Assert.True(quieter.Bounds.X < volume.Bounds.X && volume.Bounds.X < louder.Bounds.X);
+            Click(window, louder, "Louder");
+            Click(window, louder, "Louder");
+            Click(window, quieter, "Quieter");
+            Assert.Equal((1m, "+1 dB"), (first.Volume, (string?)volume.Content));
+            Click(window, volume, "Volume");
+            Assert.True(volume.Flyout!.IsOpen);
+            Picture(window, "editor-volume", all: true);
+            volume.Flyout.Hide();
+            first.Volume = 0;
 
             // Typing goes through the box, spaces included.
             TextBox artist = window.GetVisualDescendants().OfType<TextBox>().Last(b => b.PlaceholderText == "Artist");

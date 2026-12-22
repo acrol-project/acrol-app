@@ -26,15 +26,17 @@
       <SolidColorBrush x:Key="Line.Control" Color="#86867F" />
 
       <!-- The accent: the one main action of a screen, what is selected, and "something for you to do".
-           Color.Accent is what the Fluent theme's own controls (tick boxes, sliders) are given. -->
-      <Color x:Key="Color.Accent">#1558C0</Color>
-      <SolidColorBrush x:Key="Accent" Color="#1558C0" />
-      <SolidColorBrush x:Key="Accent.Hover" Color="#124DA9" />
-      <SolidColorBrush x:Key="Accent.Pressed" Color="#0E4291" />
-      <SolidColorBrush x:Key="Accent.Back" Color="#E3EEFC" />
-      <SolidColorBrush x:Key="Accent.Text" Color="#0C447C" />
+           Color.Accent is what the Fluent theme's own controls (tick boxes, sliders) are given.
+           These are the shades of violet, the colour used when Windows has none to give. The app works out the same shades for the
+           colour of Windows, or the one chosen in Settings (Design/Accents.cs), and a test keeps these lines equal to what it makes. -->
+      <Color x:Key="Color.Accent">#6143D5</Color>
+      <SolidColorBrush x:Key="Accent" Color="#6143D5" />
+      <SolidColorBrush x:Key="Accent.Hover" Color="#4F2ED0" />
+      <SolidColorBrush x:Key="Accent.Pressed" Color="#472ABB" />
+      <SolidColorBrush x:Key="Accent.Back" Color="#EAE6F9" />
+      <SolidColorBrush x:Key="Accent.Text" Color="#4B2BC4" />
       <SolidColorBrush x:Key="Text.OnAccent" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="Accent.OnInverse" Color="#9CC4FF" />
+      <SolidColorBrush x:Key="Accent.OnInverse" Color="#9986E4" />
       <!-- Where the keyboard is: two lines, so that one of them shows on any colour. -->
       <SolidColorBrush x:Key="Focus.Outer" Color="#1B1B1A" />
       <SolidColorBrush x:Key="Focus.Inner" Color="#FFFFFF" />
@@ -94,14 +96,14 @@
       <SolidColorBrush x:Key="Line.Soft" Color="#26FFFFFF" />
       <SolidColorBrush x:Key="Line.Control" Color="#8F8F89" />
 
-      <Color x:Key="Color.Accent">#4C8DF0</Color>
-      <SolidColorBrush x:Key="Accent" Color="#7FB2FF" />
-      <SolidColorBrush x:Key="Accent.Hover" Color="#99C2FF" />
-      <SolidColorBrush x:Key="Accent.Pressed" Color="#6BA1F2" />
-      <SolidColorBrush x:Key="Accent.Back" Color="#12325C" />
-      <SolidColorBrush x:Key="Accent.Text" Color="#B5D4F4" />
-      <SolidColorBrush x:Key="Text.OnAccent" Color="#0B1B33" />
-      <SolidColorBrush x:Key="Accent.OnInverse" Color="#1558C0" />
+      <Color x:Key="Color.Accent">#765CDB</Color>
+      <SolidColorBrush x:Key="Accent" Color="#9885E4" />
+      <SolidColorBrush x:Key="Accent.Hover" Color="#AA99E9" />
+      <SolidColorBrush x:Key="Accent.Pressed" Color="#8770DF" />
+      <SolidColorBrush x:Key="Accent.Back" Color="#211358" />
+      <SolidColorBrush x:Key="Accent.Text" Color="#B2A3EB" />
+      <SolidColorBrush x:Key="Text.OnAccent" Color="#140C31" />
+      <SolidColorBrush x:Key="Accent.OnInverse" Color="#4F2ED1" />
       <SolidColorBrush x:Key="Focus.Outer" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Focus.Inner" Color="#1B1B1A" />
 

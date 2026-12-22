@@ -2,7 +2,7 @@
 import re, sys, os
 src, out = sys.argv[1], sys.argv[2]
 ICONS = [  # name in the app, file
- ("Add","add_20_regular"),("Play","play_20_filled"),("Stop","stop_20_filled"),("Remove","delete_20_regular"),("Edit","edit_20_regular"),
+ ("Add","add_20_regular"),("Subtract","subtract_20_regular"),("Play","play_20_filled"),("Stop","stop_20_filled"),("Remove","delete_20_regular"),("Edit","edit_20_regular"),
  ("Back","arrow_left_20_regular"),("Forward","arrow_right_20_regular"),("ChevronRight","chevron_right_20_regular"),("ChevronDown","chevron_down_20_regular"),("ChevronUp","chevron_up_20_regular"),
  ("Folder","folder_20_regular"),("FolderOpen","folder_open_20_regular"),("FolderAdd","folder_add_20_regular"),("File","document_20_regular"),("FileAdd","document_add_20_regular"),
  ("OpenOutside","open_20_regular"),("Settings","settings_20_regular"),("Stations","live_20_regular"),("Setup","task_list_ltr_20_regular"),

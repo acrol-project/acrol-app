@@ -177,6 +177,21 @@ public sealed class ShellTests : IDisposable
     }
 
     [Fact]
+    public async Task The_accent_colour_is_remembered()
+    {
+        MainViewModel model = await Start();
+        Assert.Equal((0, null), (model.Accent, _platform.Accent));       // the colour of Windows, asked for at the start
+        Assert.Equal(["Same as Windows", "Violet", "Blue", "Teal", "Green", "Pink"], model.Accents);
+        model.Accent = 3;
+        Assert.Equal(("teal", "teal"), (_platform.Accent, AppSettings.Load(SettingsFile).Accent));
+
+        model = await Start();
+        Assert.Equal((3, "teal"), (model.Accent, _platform.Accent));
+        model.Accent = 0;
+        Assert.Equal((null, null), (_platform.Accent, AppSettings.Load(SettingsFile).Accent));
+    }
+
+    [Fact]
     public async Task What_is_left_of_the_setup_is_counted_and_unfolded()
     {
         _backend.LoaderFound = false;

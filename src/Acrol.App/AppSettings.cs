@@ -26,6 +26,9 @@ public sealed class AppSettings
     /// <summary>"light" or "dark". Null to follow Windows.</summary>
     public string? Theme { get; set; }
 
+    /// <summary>The accent colour by its name, such as "violet". Null to use the one of Windows.</summary>
+    public string? Accent { get; set; }
+
     /// <summary>Folders of stations being made, the last one first.</summary>
     public List<string> Projects { get; set; } = [];
 

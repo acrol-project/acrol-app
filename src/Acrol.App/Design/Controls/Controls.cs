@@ -84,8 +84,16 @@ public sealed class Field : ContentControl
     public static readonly StyledProperty<string?> LabelProperty = AvaloniaProperty.Register<Field, string?>(nameof(Label));
     public static readonly StyledProperty<string?> HintProperty = AvaloniaProperty.Register<Field, string?>(nameof(Hint));
     public static readonly StyledProperty<string?> ErrorProperty = AvaloniaProperty.Register<Field, string?>(nameof(Error));
+    public static readonly StyledProperty<bool> IsRequiredProperty = AvaloniaProperty.Register<Field, bool>(nameof(IsRequired));
+    public static readonly StyledProperty<string?> HelpProperty = AvaloniaProperty.Register<Field, string?>(nameof(Help));
 
     public string? Label { get => GetValue(LabelProperty); set => SetValue(LabelProperty, value); }
+
+    /// <summary>Whether it cannot be left empty. Says so next to the label. A field without it is optional.</summary>
+    public bool IsRequired { get => GetValue(IsRequiredProperty); set => SetValue(IsRequiredProperty, value); }
+
+    /// <summary>What it is used for and how to write it. Behind a question mark next to the label.</summary>
+    public string? Help { get => GetValue(HelpProperty); set => SetValue(HelpProperty, value); }
     public string? Hint { get => GetValue(HintProperty); set => SetValue(HintProperty, value); }
 
     /// <summary>Shown in place of the hint.</summary>
@@ -95,13 +103,45 @@ public sealed class Field : ContentControl
     {
         base.OnPropertyChanged(change);
         if (change.Property == ErrorProperty) PseudoClasses.Set(":error", !string.IsNullOrEmpty(Error));
-        if (change.Property == LabelProperty && Content is Control control) Avalonia.Automation.AutomationProperties.SetName(control, Label);
+        if (change.Property == LabelProperty || change.Property == IsRequiredProperty || change.Property == HelpProperty) Describe();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (Content is Control control && Label != null && Avalonia.Automation.AutomationProperties.GetName(control) == null) Avalonia.Automation.AutomationProperties.SetName(control, Label);
+        Describe();
+    }
+
+    /// <summary>Gives the thing to fill in the label as its name, for screen readers, with whether it is required and what it is for.</summary>
+    private void Describe()
+    {
+        if (Content is not Control control || Label == null) return;
+        Avalonia.Automation.AutomationProperties.SetName(control, IsRequired ? Label + ", required" : Label);
+        if (Help != null) Avalonia.Automation.AutomationProperties.SetHelpText(control, Help);
+    }
+}
+
+/// <summary>A small question mark that says what something is for: when pointed at, and on a click or Enter.</summary>
+public sealed class HelpTip : Button
+{
+    public static readonly StyledProperty<string?> TextProperty = AvaloniaProperty.Register<HelpTip, string?>(nameof(Text));
+    public static readonly StyledProperty<string?> AboutProperty = AvaloniaProperty.Register<HelpTip, string?>(nameof(About));
+
+    protected override Type StyleKeyOverride => typeof(HelpTip);
+
+    public string? Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value); }
+
+    /// <summary>The name of what it explains. Screen readers call the button "About" with this name.</summary>
+    public string? About { get => GetValue(AboutProperty); set => SetValue(AboutProperty, value); }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != TextProperty && change.Property != AboutProperty) return;
+        Avalonia.Automation.AutomationProperties.SetName(this, About == null ? "Help" : "About " + About);
+        Avalonia.Automation.AutomationProperties.SetHelpText(this, Text ?? "");
+        ToolTip.SetTip(this, Text);
+        Flyout = Text == null ? null : new Flyout { Content = new TextBlock { Text = Text, TextWrapping = TextWrapping.Wrap, MaxWidth = 280 } };
     }
 }
 

@@ -139,7 +139,7 @@
         <Border Classes="card">
           <StackPanel Spacing="12">
             <TextBlock Classes="heading" Text="Things to fill in" />
-            <d:Field Label="Name">
+            <d:Field Label="Name" IsRequired="True" Help="What the station is called on the radio wheel. Up to 40 characters.">
               <TextBox Text="Night Drive FM" />
             </d:Field>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
@@ -177,12 +177,19 @@
               </Grid>
             </Button>
             <Border Classes="row">
-              <Grid ColumnDefinitions="Auto,*,*,Auto,Auto" ColumnSpacing="8">
+              <Grid ColumnDefinitions="Auto,*,*,Auto,116,Auto" ColumnSpacing="8">
                 <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Play}" d:Ui.Hint="Listen" />
                 <TextBox Grid.Column="1" Classes="inline" Text="Midnight Road" />
                 <TextBox Grid.Column="2" Classes="inline" Text="The Examples" />
                 <TextBlock Grid.Column="3" Classes="muted num" Text="3:41" VerticalAlignment="Center" />
-                <Button Grid.Column="4" Classes="icon" d:Ui.Icon="{DynamicResource Icon.Remove}" d:Ui.Hint="Remove" />
+                <Border Grid.Column="4" Classes="stepper">
+                  <Grid ColumnDefinitions="28,*,28">
+                    <Button Classes="icon small" d:Ui.Icon="{DynamicResource Icon.Subtract}" d:Ui.Hint="Quieter" />
+                    <Button Grid.Column="1" Classes="subtle small tight changed" Content="+2 dB" HorizontalAlignment="Stretch" AutomationProperties.Name="Volume" />
+                    <Button Grid.Column="2" Classes="icon small" d:Ui.Icon="{DynamicResource Icon.Add}" d:Ui.Hint="Louder" />
+                  </Grid>
+                </Border>
+                <Button Grid.Column="5" Classes="icon" d:Ui.Icon="{DynamicResource Icon.Remove}" d:Ui.Hint="Remove" />
               </Grid>
             </Border>
             <d:DropZone Text="Drop sound files here" Margin="0,12,0,0" />

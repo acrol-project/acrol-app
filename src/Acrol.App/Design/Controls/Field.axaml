@@ -5,7 +5,11 @@
     <Setter Property="Template">
       <ControlTemplate>
         <StackPanel Spacing="4">
-          <TextBlock Text="{TemplateBinding Label}" FontSize="{DynamicResource Font.Small}" Foreground="{DynamicResource Text.Muted}" />
+          <StackPanel Orientation="Horizontal" Spacing="8" Height="20">
+            <TextBlock Text="{TemplateBinding Label}" FontSize="{DynamicResource Font.Small}" Foreground="{DynamicResource Text.Muted}" VerticalAlignment="Center" />
+            <TextBlock Classes="required" Text="Required" VerticalAlignment="Center" IsVisible="{TemplateBinding IsRequired}" />
+            <d:HelpTip Text="{TemplateBinding Help}" About="{TemplateBinding Label}" IsVisible="{TemplateBinding Help, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
           <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" />
           <TextBlock Name="PART_Hint" Text="{TemplateBinding Hint}" FontSize="{DynamicResource Font.Caption}" Foreground="{DynamicResource Text.Muted}" TextWrapping="Wrap"
                      IsVisible="{TemplateBinding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -21,6 +25,35 @@
     </Style>
     <Style Selector="^:error /template/ TextBlock#PART_Hint">
       <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </ControlTheme>
+
+  <!-- HelpTip: what something is for, a hover away. Smaller than other things to click, because pointing at it is enough. -->
+  <ControlTheme x:Key="{x:Type d:HelpTip}" TargetType="d:HelpTip">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Muted}" />
+    <Setter Property="Cursor" Value="Help" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="ToolTip.ShowDelay" Value="150" />
+    <Setter Property="ToolTip.Placement" Value="Top" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="{DynamicResource Radius.Pill}">
+          <PathIcon Width="{DynamicResource Size.Icon}" Height="{DynamicResource Size.Icon}" Data="{DynamicResource Icon.Help}" Foreground="{TemplateBinding Foreground}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Accent.Text}" />
+    </Style>
+    <Style Selector="^:pressed">
+      <Setter Property="Background" Value="{DynamicResource Surface.Pressed}" />
+    </Style>
+    <Style Selector="^:flyout-open">
+      <Setter Property="Foreground" Value="{DynamicResource Accent.Text}" />
     </Style>
   </ControlTheme>
 </ResourceDictionary>

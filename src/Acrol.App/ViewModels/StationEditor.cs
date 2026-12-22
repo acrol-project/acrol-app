@@ -41,6 +41,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         _shown.IsShown = true;
         _logo = Existing("logo");
         _icon = Existing("logoMono");
+        _iconAsFound = _icon != null;
         Identity = new EditorSection("identity", "Identity");
         Options = new EditorSection("options", "Options");
         Sections = [Identity, .. Lists.Select(l => new EditorSection(l.Key, l.Title, l)), Options];
@@ -311,9 +312,21 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     [ObservableProperty] private bool _canZoom;
 
     private double _zoom = 1, _iconLevel = 0.5;
-    private bool _iconInverted, _iconFromLogo = true;
+    private bool _iconInverted;
+
+    /// <summary>Whether the wheel icon is made from the logo. If not, the player chose another picture for it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IconSourceText), nameof(HasOwnIcon))]
+    private bool _iconFromLogo = true;
+
+    /// <summary>The icon is the one the station was opened with. What it was made from is not kept, so nothing is said about it.</summary>
+    private bool _iconAsFound;
+
+    public bool HasOwnIcon => !IconFromLogo;
+    public string IconSourceText => _iconAsFound ? "Changing it here makes it again from the logo." : IconFromLogo ? "Made from the logo." : "Made from another picture.";
 
     public bool HasLogo => _project.Json["logo"] != null;
+    public string LogoButtonText => HasLogo ? "Change picture" : "Choose picture";
 
     public double Zoom
     {
@@ -322,7 +335,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         {
             if (_logoSource == null || !SetProperty(ref _zoom, value)) return;
             MakeLogo();
-            if (_iconFromLogo) MakeIcon();
+            if (IconFromLogo) MakeIcon();
         }
     }
 
@@ -347,6 +360,21 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     [RelayCommand]
     private async Task ChooseIcon() { if (await _maker.PickPicture("Choose the wheel icon") is { } file) await UsePicture(file, onlyIcon: true); }
 
+    /// <summary>Makes the wheel icon from the logo again, after another picture was used for it.</summary>
+    [RelayCommand]
+    private void UseLogoForIcon()
+    {
+        if (!HasLogo) return;
+        IconFromLogo = true;
+        _iconSource = _logoSource == null ? null : LogoMaker.Logo(_logoSource, _zoom);       // null: read from the logo's file
+        MakeIcon();
+        if (_iconSource == null) return;
+        (_iconLevel, _iconInverted) = LogoMaker.Suggest(_iconSource);
+        OnPropertyChanged(nameof(IconLevel));
+        OnPropertyChanged(nameof(IconInverted));
+        MakeIcon();
+    }
+
     /// <summary>Makes the logo and the wheel icon from a picture, or only the icon.</summary>
     public async Task UsePicture(string file, bool onlyIcon = false)
     {
@@ -359,7 +387,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         if (onlyIcon)
         {
             using (picture) _iconSource = LogoMaker.Logo(picture, 1);
-            _iconFromLogo = false;
+            IconFromLogo = false;
         }
         else
         {
@@ -368,7 +396,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
             _zoom = 1;
             OnPropertyChanged(nameof(Zoom));
             CanZoom = true;
-            _iconFromLogo = true;
+            IconFromLogo = true;
             MakeLogo();
         }
         (_iconLevel, _iconInverted) = LogoMaker.Suggest(_iconSource!);
@@ -381,9 +409,10 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     {
         SKBitmap logo = LogoMaker.Logo(_logoSource!, _zoom);
         Logo = Put("logo", _logoFile ??= _project.FreeFile("logo", ".png"), logo);
-        if (_iconFromLogo) _iconSource = logo;
+        if (IconFromLogo) _iconSource = logo;
         using (SKBitmap small = LogoMaker.Small(logo)) Put("logoSmall", _smallFile ??= _project.FreeFile("logo-small", ".png"), small, show: false);     // so that the build has nothing to convert
         OnPropertyChanged(nameof(HasLogo));
+        OnPropertyChanged(nameof(LogoButtonText));
     }
 
     private void MakeIcon()
@@ -396,6 +425,11 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         }
         using SKBitmap icon = LogoMaker.Icon(_iconSource, _iconLevel, _iconInverted);
         Icon = Put("logoMono", _iconFile ??= _project.FreeFile("logo-mono", ".png"), icon);
+        if (_iconAsFound)
+        {
+            _iconAsFound = false;
+            OnPropertyChanged(nameof(IconSourceText));
+        }
     }
 
     private Bitmap? Put(string field, string file, SKBitmap picture, bool show = true)
@@ -581,7 +615,10 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         {
             await ffmpeg.DecodeAsync(_project.FullPath(row.File), sound, stop.Token);
             TimeSpan length = (await ffmpeg.DescribeAsync(sound, stop.Token)).Length;
-            _maker.Platform.Play(sound);
+            // The build brings every sound to one loudness, then adds its own volume. Listening does the same, so that what is heard
+            // here is what the game will play, and a change of the volume is heard at once.
+            _playingLoudness = await Task.Run(() => Loudness(sound), stop.Token);
+            _maker.Platform.Play(sound, Listening.GainDb(_playingLoudness, (double)(row.Volume ?? 0)));
             await Task.Delay(length + TimeSpan.FromSeconds(0.5), stop.Token);
         }
         catch (OperationCanceledException) { }
@@ -590,6 +627,24 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         if (_stopPlaying == stop) StopPlaying();
         try { File.Delete(sound); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }      // Windows clears this folder itself
+    }
+
+    private double? _playingLoudness;
+
+    private static double? Loudness(string wav)
+    {
+        try
+        {
+            using FileStream file = File.OpenRead(wav);
+            return Listening.Open(file) is { } found ? Listening.Loudness(file, found) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>A sound that is playing follows its volume.</summary>
+    internal void VolumeChanged(SoundRow row)
+    {
+        if (_playing == row && row.IsPlaying) _maker.Platform.SetGain(Listening.GainDb(_playingLoudness, (double)(row.Volume ?? 0)));
     }
 
     internal void StopPlaying()

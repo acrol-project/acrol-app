@@ -38,6 +38,8 @@ Views never name a colour, a font size or a corner of their own. A test (`Design
 
 **Accent** (`Accent`, `Accent.Hover`, `Accent.Pressed`, `Accent.Back`, `Accent.Text`, `Text.OnAccent`): the main action of a screen, what is selected, and "something for you to do". Nothing else.
 
+The accent is not one fixed colour. It is the accent colour of Windows, unless the player chose another in Settings; violet when Windows has none to give. `Design/Accents.cs` takes that one colour and works out every shade above for both themes: it keeps the hue and looks for the lightness at which each shade can be read on what is behind it. So a page never has to care which colour it is, and never names one. `Tokens.axaml` holds the shades of violet, which is what the app looks like until an accent is asked for; `AccentTests` keeps those lines equal to what `Accents.cs` makes, and checks the contrast of every pair for colours all around the wheel, yellow, grey, white and black included.
+
 **Status**, each with `.Back`, `.Text` and `.Icon`:
 
 | Tone | Means | Example |
@@ -105,6 +107,11 @@ The top of every page. `Title` is where you are. On a page that was opened from 
 
 A label above, the control as content, and below it a `Hint` or, in its place, an `Error`.
 
+- `IsRequired` shows the word **Required** next to the label, in the accent. The word, not a star: nobody has to know what a star means, and a screen reader says "Name, required". What is optional is not marked; its help says so.
+- `Help` adds a small **?** after the label. Pointing at it, or pressing it with the mouse or the keyboard, shows one or two sentences: what the field is for, and the form it expects if it expects one. Help is for what you may want to know once; what you must know every time is a `Hint`.
+
+`HelpTip` is that **?** on its own, for what is not a `Field`: a tick box, the heading of a column, the title of a card. Give it `Text`, and `About` (what it explains), which a screen reader reads as "About the volume".
+
 A text box of class `inline` is for table cells: it looks like text until you point at it or type in it.
 
 ### Badge
@@ -122,6 +129,7 @@ One thing to know on this page, in one line, with at most two buttons as its con
 - `EmptyState`: what a list shows while it has nothing. A title, one line saying what belongs here, and the button that starts it.
 - `DropZone`: where files can be dropped. `IsActive` while something is dragged over the window.
 - `Border.wheel`: a station's icon as on the game's radio wheel, round on black in both themes. `Border.picture`: any other picture.
+- `Border.stepper`: a number with a minus at its left and a plus at its right, in one outline so that the three read as one control. The number is a button of classes `subtle small tight` that opens a slider for large changes, and takes `changed` when it is not the default. The volume of a sound is one.
 
 ### Dialog and toast
 

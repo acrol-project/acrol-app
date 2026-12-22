@@ -40,8 +40,8 @@ The **...** at the end of a row has the rest: Edit, Restore original, Show in fo
 1. On the Stations page, press **New station** and give it a name. It gets a folder of its own in `Documents\ACROL\projects`.
 2. The station opens with its parts at the left: **Identity**, **Songs**, **Host clips**, **Jingles**, **Adverts**, **Options**. A tick means a part is fine, a warning that it needs a look.
 3. The bar at the bottom names the next thing to do, such as "Add a song". Click it to go there.
-4. In **Songs**, press **Add songs** or drop them on the window. Titles and artists come from the files; click one to change it.
-5. In **Identity**, choose a picture. It becomes the logo and the round wheel icon, which you can adjust.
+4. In **Songs**, press **Add songs** or drop them on the window. Titles and artists come from the files; click one to change it. ACROL brings every sound to the same loudness. To make one stand out or stay back, use its volume: minus and plus, or click the number for a slider. Press play and change it: what you hear is how loud it will be in the game.
+5. In **Identity**, choose a picture for the **Logo**. The **Radio wheel icon**, white on black as the game draws it, is made from it; adjust it, or give it a picture of its own. A field marked **Required** must be filled in, and the **?** next to a field says what it is for.
 6. When nothing is left, the bar reads **Ready to build**. Press **Build station**. The station is now in your list.
 7. Press **Update game**.
 

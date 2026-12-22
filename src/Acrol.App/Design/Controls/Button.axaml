@@ -110,6 +110,11 @@
       <Setter Property="Padding" Value="8,0" />
       <Setter Property="FontSize" Value="{DynamicResource Font.Small}" />
     </Style>
+    <!-- A number between two icon buttons: no room to spare at its sides. -->
+    <Style Selector="^.small.tight">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
     <Style Selector="^.icon.small">
       <Setter Property="Padding" Value="0" />
       <Setter Property="Width" Value="{DynamicResource Size.ControlSmall}" />

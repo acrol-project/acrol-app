@@ -141,4 +141,20 @@ public sealed partial class MainViewModel
             OnPropertyChanged();
         }
     }
+
+    public IReadOnlyList<string> Accents { get; } = ["Same as Windows", .. Design.Accents.Choices.Select(c => c.Name)];
+
+    public int Accent
+    {
+        get => Design.Accents.Choices.Select(c => c.Key).ToList().IndexOf(_settings.Accent ?? "") + 1;      // 0 when it is none of them
+        set
+        {
+            string? accent = value >= 1 && value <= Design.Accents.Choices.Count ? Design.Accents.Choices[value - 1].Key : null;
+            if (accent == _settings.Accent) return;
+            _settings.Accent = accent;
+            _settings.Save();
+            _platform.SetAccent(accent);
+            OnPropertyChanged();
+        }
+    }
 }

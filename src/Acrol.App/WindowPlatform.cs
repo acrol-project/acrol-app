@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using Acrol.Core;
 using Avalonia;
 using Avalonia.Controls;
@@ -34,14 +33,19 @@ public sealed class WindowPlatform(Window window) : IPlatform
 
     private static List<string> Paths(IEnumerable<IStorageItem> items) => items.Select(i => i.TryGetLocalPath()).OfType<string>().ToList();
 
-    public void Play(string? file)
+    private WavePlayer? _player;
+
+    public void Play(string? file, double gainDb = 0)
     {
-        const uint async = 0x1, noDefault = 0x2, fileName = 0x20000;
-        if (OperatingSystem.IsWindows()) PlaySound(file, 0, file == null ? 0 : async | noDefault | fileName);
+        if (!OperatingSystem.IsWindows()) return;
+        _player?.Dispose();
+        _player = file == null ? null : WavePlayer.Start(file, gainDb);
     }
 
-    [DllImport("winmm.dll", EntryPoint = "PlaySoundW", CharSet = CharSet.Unicode)]
-    private static extern bool PlaySound(string? sound, nint module, uint flags);
+    public void SetGain(double gainDb)
+    {
+        if (OperatingSystem.IsWindows() && _player is { } player) player.GainDb = gainDb;
+    }
 
     public void OpenUrl(string url)
     {
@@ -59,6 +63,20 @@ public sealed class WindowPlatform(Window window) : IPlatform
     public void SetTheme(string? theme)
     {
         if (Application.Current is { } app) app.RequestedThemeVariant = theme switch { "light" => ThemeVariant.Light, "dark" => ThemeVariant.Dark, _ => ThemeVariant.Default };
+    }
+
+    private string? _accent;
+    private bool _followsWindows;
+
+    public void SetAccent(string? accent)
+    {
+        if (Application.Current is not { } app) return;
+        _accent = accent;
+        Design.Accents.Apply(app, Design.Accents.Of(accent, app));
+        if (_followsWindows || app.PlatformSettings is not { } windows) return;
+        _followsWindows = true;
+        // The player changes the colour of Windows: the app follows, if that is what it was asked to use.
+        windows.ColorValuesChanged += (_, _) => { if (Design.Accents.Choices.All(c => c.Key != _accent)) Design.Accents.Apply(app, Design.Accents.Of(_accent, app)); };
     }
 
     public async Task Copy(string text)

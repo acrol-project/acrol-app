@@ -17,12 +17,15 @@
           </StackPanel>
         </Border>
         <Border Classes="card">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <StackPanel Spacing="4" VerticalAlignment="Center">
-              <TextBlock Classes="heading" Text="Appearance" />
-              <TextBlock Text="Light or dark" />
+          <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+            <TextBlock Grid.ColumnSpan="2" Classes="heading" Text="Appearance" />
+            <TextBlock Grid.Row="1" Text="Light or dark" VerticalAlignment="Center" />
+            <ComboBox Name="ThemeBox" Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Themes}" SelectedIndex="{Binding Theme}" MinWidth="180" VerticalAlignment="Center" AutomationProperties.Name="Light or dark" />
+            <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Ellipse Width="{DynamicResource Size.Icon}" Height="{DynamicResource Size.Icon}" Fill="{DynamicResource Accent}" VerticalAlignment="Center" />
+              <TextBlock Text="Accent colour" VerticalAlignment="Center" />
             </StackPanel>
-            <ComboBox Name="ThemeBox" Grid.Column="1" ItemsSource="{Binding Themes}" SelectedIndex="{Binding Theme}" MinWidth="180" VerticalAlignment="Center" AutomationProperties.Name="Light or dark" />
+            <ComboBox Name="AccentBox" Grid.Row="2" Grid.Column="1" ItemsSource="{Binding Accents}" SelectedIndex="{Binding Accent}" MinWidth="180" VerticalAlignment="Center" AutomationProperties.Name="Accent colour" />
           </Grid>
         </Border>
         <Border Classes="card" IsVisible="{Binding IsInstalled}">

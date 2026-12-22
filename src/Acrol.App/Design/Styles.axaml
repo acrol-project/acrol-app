@@ -42,6 +42,12 @@
     <Setter Property="FontSize" Value="{DynamicResource Font.Caption}" />
     <Setter Property="Foreground" Value="{DynamicResource Text.Muted}" />
   </Style>
+  <!-- Next to the label of something that cannot be left empty. -->
+  <Style Selector="TextBlock.required">
+    <Setter Property="FontSize" Value="{DynamicResource Font.Caption}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Accent.Text}" />
+  </Style>
   <Style Selector="TextBlock.heading">
     <Setter Property="FontSize" Value="{DynamicResource Font.Caption}" />
     <Setter Property="FontWeight" Value="SemiBold" />
@@ -142,6 +148,14 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="CornerRadius" Value="{DynamicResource Radius.Pill}" />
+  </Style>
+
+  <!-- A number with a minus at its left and a plus at its right: the line around them makes the three one control. -->
+  <Style Selector="Border.stepper">
+    <Setter Property="BorderBrush" Value="{DynamicResource Line.Soft}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <!-- A value in a table that is no longer what it is by default, such as a volume. -->
