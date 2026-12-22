@@ -40,8 +40,9 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         _shown = Lists[0];
         _shown.IsShown = true;
         _logo = Existing("logo");
-        _icon = Existing("logoMono");
-        _iconAsFound = _icon != null;
+        _iconMono = project.Json["logoMono"] != null;
+        _iconFromLogo = IconIsTheLogo();
+        _icon = _iconMono ? Existing("logoMono") : FlatIcon();
         Identity = new EditorSection("identity", "Identity");
         Options = new EditorSection("options", "Options");
         Sections = [Identity, .. Lists.Select(l => new EditorSection(l.Key, l.Title, l)), Options];
@@ -308,36 +309,109 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     [ObservableProperty] private Bitmap? _logo;
     [ObservableProperty] private Bitmap? _icon;
 
-    /// <summary>The logo can be zoomed only while the app has the picture it was made from.</summary>
-    [ObservableProperty] private bool _canZoom;
-
-    private double _zoom = 1, _iconLevel = 0.5;
+    private Placement _place = Placement.Centred;
+    private double _iconLevel = 0.5;
     private bool _iconInverted;
+
+    public bool HasLogo => _project.Json["logo"] != null;
+    public string LogoButtonText => HasLogo ? "Change picture" : "Choose picture";
+
+    // The logo: where the picture sits in the square.
+
+    /// <summary>The picture the logo is made from. For a station that was opened with a logo, that logo itself.</summary>
+    private SKBitmap? LogoSource()
+    {
+        if (_logoSource == null && (string?)_project.Json["logo"] is { } file) _logoSource = LogoMaker.Open(_project.FullPath(file));
+        return _logoSource;
+    }
+
+    private void Place(Placement place, [System.Runtime.CompilerServices.CallerMemberName] string? property = null)
+    {
+        if (place == _place || LogoSource() == null) return;
+        _place = place;
+        OnPropertyChanged(property);
+        OnPropertyChanged(nameof(IsPlaced));
+        MakeLogo();
+        if (IconFromLogo) MakeIcon();
+    }
+
+    /// <summary>How large the picture is: 1 fills the square. With <see cref="SameScale"/> off, this is its width only.</summary>
+    public double ScaleX
+    {
+        get => _place.ScaleX;
+        set
+        {
+            Place(SameScale ? _place with { ScaleX = value, ScaleY = value } : _place with { ScaleX = value });
+            OnPropertyChanged(nameof(ScaleY));
+        }
+    }
+
+    public double ScaleY { get => _place.ScaleY; set => Place(_place with { ScaleY = value }); }
+
+    /// <summary>Width and height change together, so that the picture keeps its shape.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScaleText))]
+    private bool _sameScale = true;
+
+    partial void OnSameScaleChanged(bool value)
+    {
+        if (!value) return;
+        Place(_place with { ScaleY = _place.ScaleX }, nameof(ScaleY));
+    }
+
+    public string ScaleText => SameScale ? "Size" : "Width";
+
+    public double OffsetX { get => _place.OffsetX; set => Place(_place with { OffsetX = value }); }
+    public double OffsetY { get => _place.OffsetY; set => Place(_place with { OffsetY = value }); }
+    public bool FlipX { get => _place.FlipX; set => Place(_place with { FlipX = value }); }
+    public bool FlipY { get => _place.FlipY; set => Place(_place with { FlipY = value }); }
+
+    public IReadOnlyList<string> Backdrops { get; } = ["Automatic", "Black", "White"];
+    public int Backdrop { get => (int)_place.Backdrop; set => Place(_place with { Backdrop = (Backdrop)Math.Clamp(value, 0, 2) }); }
+
+    [RelayCommand]
+    private void TurnLeft() => Place(_place with { Turns = (_place.Turns + 3) % 4 }, nameof(Turns));
+
+    [RelayCommand]
+    private void TurnRight() => Place(_place with { Turns = (_place.Turns + 1) % 4 }, nameof(Turns));
+
+    /// <summary>Quarter turns to the right, 0 to 3.</summary>
+    public int Turns => _place.Turns;
+
+    /// <summary>Whether the picture is anywhere else than in the middle, as it is, filling the square.</summary>
+    public bool IsPlaced => _place != Placement.Centred;
+
+    [RelayCommand]
+    private void ResetPlace()
+    {
+        SameScale = true;
+        Place(Placement.Centred, "");
+        OnPropertyChanged("");      // every slider and switch goes back
+    }
+
+    // The icon of the radio wheel: the logo, or another picture; as it is, or white on black.
 
     /// <summary>Whether the wheel icon is made from the logo. If not, the player chose another picture for it.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IconSourceText), nameof(HasOwnIcon))]
     private bool _iconFromLogo = true;
 
-    /// <summary>The icon is the one the station was opened with. What it was made from is not kept, so nothing is said about it.</summary>
-    private bool _iconAsFound;
-
     public bool HasOwnIcon => !IconFromLogo;
-    public string IconSourceText => _iconAsFound ? "Changing it here makes it again from the logo." : IconFromLogo ? "Made from the logo." : "Made from another picture.";
+    public string IconSourceText => IconFromLogo ? "Made from the logo." : "Made from another picture.";
 
-    public bool HasLogo => _project.Json["logo"] != null;
-    public string LogoButtonText => HasLogo ? "Change picture" : "Choose picture";
-
-    public double Zoom
+    /// <summary>White on black, like the game's own stations. Off, the wheel shows the picture in its colours.</summary>
+    public bool IconMono
     {
-        get => _zoom;
+        get => _iconMono;
         set
         {
-            if (_logoSource == null || !SetProperty(ref _zoom, value)) return;
-            MakeLogo();
-            if (IconFromLogo) MakeIcon();
+            if (!SetProperty(ref _iconMono, value)) return;
+            if (value && IconSource() is { } source) Suggest(source);
+            MakeIcon();
         }
     }
+
+    private bool _iconMono;
 
     public double IconLevel { get => _iconLevel; set { if (SetProperty(ref _iconLevel, value)) MakeIcon(); } }
     public bool IconInverted { get => _iconInverted; set { if (SetProperty(ref _iconInverted, value)) MakeIcon(); } }
@@ -354,6 +428,51 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         catch (Exception) { return null; }      // a picture that cannot be shown is no reason to fail
     }
 
+    private SKBitmap? Opened(string field) => (string?)_project.Json[field] is { } file ? LogoMaker.Open(_project.FullPath(file)) : null;
+
+    /// <summary>
+    /// Whether the small logo of a station that is being opened is its logo, only smaller. If it is another picture,
+    /// the maker chose that one for the wheel.
+    /// </summary>
+    private bool IconIsTheLogo()
+    {
+        using SKBitmap? logo = Opened("logo"), small = Opened("logoSmall");
+        if (logo == null || small == null || small.Width != small.Height) return true;
+        using SKBitmap same = logo.Resize(new SKImageInfo(16, 16), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        using SKBitmap other = small.Resize(new SKImageInfo(16, 16), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        double apart = same.Pixels.Zip(other.Pixels, (a, b) => Math.Abs(a.Red - b.Red) + Math.Abs(a.Green - b.Green) + Math.Abs(a.Blue - b.Blue)).Average();
+        return apart < 36;      // of 765: the same picture, made small by another program
+    }
+
+    /// <summary>The square picture the icon is made from: the logo, or the picture chosen in its place.</summary>
+    private SKBitmap? IconSource()
+    {
+        if (_iconSource != null) return _iconSource;
+        // Opened with finished pictures: start from those.
+        using SKBitmap? existing = Opened(IconFromLogo ? "logo" : "logoSmall") ?? Opened("logo");
+        return _iconSource = existing == null ? null : LogoMaker.Logo(existing);
+    }
+
+    /// <summary>The wheel icon in colour, as the game will draw it, for a station as it was opened.</summary>
+    private Bitmap? FlatIcon()
+    {
+        try
+        {
+            using SKBitmap? existing = Opened("logoSmall") ?? Opened("logo");
+            if (existing == null) return null;
+            using SKBitmap square = LogoMaker.Logo(existing), small = LogoMaker.Small(square), flat = LogoMaker.FlatIcon(small);
+            return Show(LogoMaker.Png(flat));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private void Suggest(SKBitmap source)
+    {
+        (_iconLevel, _iconInverted) = LogoMaker.Suggest(source);
+        OnPropertyChanged(nameof(IconLevel));
+        OnPropertyChanged(nameof(IconInverted));
+    }
+
     [RelayCommand]
     private async Task ChooseLogo() { if (await _maker.PickPicture("Choose the logo") is { } file) await UsePicture(file); }
 
@@ -366,12 +485,10 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     {
         if (!HasLogo) return;
         IconFromLogo = true;
-        _iconSource = _logoSource == null ? null : LogoMaker.Logo(_logoSource, _zoom);       // null: read from the logo's file
-        MakeIcon();
-        if (_iconSource == null) return;
-        (_iconLevel, _iconInverted) = LogoMaker.Suggest(_iconSource);
-        OnPropertyChanged(nameof(IconLevel));
-        OnPropertyChanged(nameof(IconInverted));
+        _iconSource = null;
+        if (LogoSource() is { } picture) _iconSource = LogoMaker.Logo(picture, _place);
+        if (IconSource() is not { } source) return;
+        if (IconMono) Suggest(source);
         MakeIcon();
     }
 
@@ -386,49 +503,52 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         }
         if (onlyIcon)
         {
-            using (picture) _iconSource = LogoMaker.Logo(picture, 1);
+            using (picture) _iconSource = LogoMaker.Logo(picture);
             IconFromLogo = false;
         }
         else
         {
             _logoSource?.Dispose();
             _logoSource = picture;
-            _zoom = 1;
-            OnPropertyChanged(nameof(Zoom));
-            CanZoom = true;
-            IconFromLogo = true;
+            _place = Placement.Centred;
+            SameScale = true;
             MakeLogo();
+            OnPropertyChanged("");      // a new picture starts in the middle
+            if (!IconFromLogo) return;      // the wheel keeps the picture that was chosen for it
         }
-        (_iconLevel, _iconInverted) = LogoMaker.Suggest(_iconSource!);
-        OnPropertyChanged(nameof(IconLevel));
-        OnPropertyChanged(nameof(IconInverted));
+        if (IconMono) Suggest(_iconSource!);
         MakeIcon();
     }
 
     private void MakeLogo()
     {
-        SKBitmap logo = LogoMaker.Logo(_logoSource!, _zoom);
+        SKBitmap logo = LogoMaker.Logo(_logoSource!, _place);
         Logo = Put("logo", _logoFile ??= _project.FreeFile("logo", ".png"), logo);
         if (IconFromLogo) _iconSource = logo;
-        using (SKBitmap small = LogoMaker.Small(logo)) Put("logoSmall", _smallFile ??= _project.FreeFile("logo-small", ".png"), small, show: false);     // so that the build has nothing to convert
         OnPropertyChanged(nameof(HasLogo));
         OnPropertyChanged(nameof(LogoButtonText));
     }
 
+    /// <summary>
+    /// Writes what the wheel shows. The small logo is always the wheel's picture in colour. The white-on-black icon is
+    /// there only when it was asked for: a game that draws one-colour icons then takes that, and otherwise the small logo.
+    /// </summary>
     private void MakeIcon()
     {
-        if (_iconSource == null)
+        if (IconSource() is not { } source) return;
+        using SKBitmap small = LogoMaker.Small(source);
+        Put("logoSmall", _smallFile ??= _project.FreeFile("logo-small", ".png"), small, show: false);     // so that the build has nothing to convert
+        if (IconMono)
         {
-            // Opened with a finished logo: start from that.
-            if ((string?)_project.Json["logo"] is not { } file || LogoMaker.Open(_project.FullPath(file)) is not { } existing) return;
-            using (existing) _iconSource = LogoMaker.Logo(existing, 1);
+            using SKBitmap icon = LogoMaker.Icon(source, _iconLevel, _iconInverted);
+            Icon = Put("logoMono", _iconFile ??= _project.FreeFile("logo-mono", ".png"), icon);
         }
-        using SKBitmap icon = LogoMaker.Icon(_iconSource, _iconLevel, _iconInverted);
-        Icon = Put("logoMono", _iconFile ??= _project.FreeFile("logo-mono", ".png"), icon);
-        if (_iconAsFound)
+        else
         {
-            _iconAsFound = false;
-            OnPropertyChanged(nameof(IconSourceText));
+            if (_project.Json.Remove("logoMono")) Changed();
+            if (_iconFile != null) _pictures.Remove(_iconFile);
+            using SKBitmap flat = LogoMaker.FlatIcon(small);
+            Icon = Show(LogoMaker.Png(flat));
         }
     }
 

@@ -8,7 +8,8 @@
          icon      an icon alone; give it d:Ui.Hint
          nav       a destination in the side bar; "here" marks the current one
          row       a whole row of a list that opens what it shows
-       d:Ui.Icon puts an icon in front of the text. -->
+       d:Ui.Icon puts an icon in front of the text.
+       A ToggleButton is a button that stays in: something that is on or off, such as "mirrored". It takes the same classes. -->
   <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
     <Setter Property="Background" Value="{DynamicResource Surface.Card}" />
     <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
@@ -154,6 +155,14 @@
     </Style>
     <Style Selector="^.primary:disabled">
       <Setter Property="Background" Value="{DynamicResource Surface.Selected}" />
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type ToggleButton}" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type Button}}">
+    <Style Selector="^:checked">
+      <Setter Property="Background" Value="{DynamicResource Accent.Back}" />
+      <Setter Property="Foreground" Value="{DynamicResource Accent.Text}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
     </Style>
   </ControlTheme>
 </ResourceDictionary>

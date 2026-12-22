@@ -1,8 +1,26 @@
+using Acrol.Core.Images;
 using SkiaSharp;
 
 namespace Acrol.App.Making;
 
-/// <summary>Makes a station's two pictures, the logo and the one-colour wheel icon, from any picture.</summary>
+/// <summary>What is behind a picture that does not fill the square.</summary>
+public enum Backdrop { Automatic, Black, White }
+
+/// <summary>How a picture sits in the square of the logo.</summary>
+/// <param name="ScaleX">1 fills the square and cuts off what sticks out. Less shows more of the picture, more shows less.</param>
+/// <param name="ScaleY">As <paramref name="ScaleX"/>, for the height. Different from it, the picture is stretched.</param>
+/// <param name="OffsetX">From -1, to the left, to 1, to the right. 0 is the middle.</param>
+/// <param name="OffsetY">From -1, up, to 1, down.</param>
+/// <param name="FlipX">Mirrored, left to right, as it shows after turning.</param>
+/// <param name="FlipY">Upside down.</param>
+/// <param name="Turns">Quarter turns to the right.</param>
+public readonly record struct Placement(double ScaleX, double ScaleY, double OffsetX, double OffsetY, bool FlipX, bool FlipY, int Turns, Backdrop Backdrop)
+{
+    /// <summary>In the middle, filling the square, as it is.</summary>
+    public static Placement Centred { get; } = new(1, 1, 0, 0, false, false, 0, Backdrop.Automatic);
+}
+
+/// <summary>Makes a station's pictures, the logo and the wheel icon, from any picture.</summary>
 public static class LogoMaker
 {
     private const int LogoSize = 512, IconSize = 128, MaxSide = 12000;
@@ -29,16 +47,26 @@ public static class LogoMaker
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    /// <summary>Makes the square logo.</summary>
+    /// <summary>Makes the square logo, with the picture in the middle.</summary>
     /// <param name="zoom">1 fills the square and cuts off what sticks out. Less shows more of the picture.</param>
-    public static SKBitmap Logo(SKBitmap picture, double zoom)
+    public static SKBitmap Logo(SKBitmap picture, double zoom = 1) => Logo(picture, Placement.Centred with { ScaleX = zoom, ScaleY = zoom });
+
+    /// <summary>Makes the square logo.</summary>
+    public static SKBitmap Logo(SKBitmap picture, Placement place)
     {
         var logo = new SKBitmap(LogoSize, LogoSize, SKColorType.Rgba8888, SKAlphaType.Premul);
         using var canvas = new SKCanvas(logo);
-        canvas.Clear(Background(picture));
-        float scale = (float)(zoom * LogoSize / Math.Min(picture.Width, picture.Height)), w = picture.Width * scale, h = picture.Height * scale;
+        canvas.Clear(place.Backdrop switch { Backdrop.Black => SKColors.Black, Backdrop.White => SKColors.White, _ => Background(picture) });
+        bool onItsSide = place.Turns % 2 != 0;
+        double wide = onItsSide ? picture.Height : picture.Width, high = onItsSide ? picture.Width : picture.Height, fill = LogoSize / Math.Min(wide, high);
+        double sx = fill * place.ScaleX, sy = fill * place.ScaleY;
+        // All the way to a side shows the picture's far edge; a picture no larger than the square moves by half the square.
+        static double Reach(double size) => Math.Max(Math.Abs(size - LogoSize), LogoSize) / 2;
+        canvas.Translate((float)(LogoSize / 2.0 + place.OffsetX * Reach(wide * sx)), (float)(LogoSize / 2.0 + place.OffsetY * Reach(high * sy)));
+        canvas.Scale((float)(place.FlipX ? -sx : sx), (float)(place.FlipY ? -sy : sy));
+        canvas.RotateDegrees(90 * (((place.Turns % 4) + 4) % 4));
         using SKImage image = SKImage.FromBitmap(picture);
-        canvas.DrawImage(image, SKRect.Create((LogoSize - w) / 2, (LogoSize - h) / 2, w, h), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        canvas.DrawImage(image, SKRect.Create(-picture.Width / 2f, -picture.Height / 2f, picture.Width, picture.Height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
         return logo;
     }
 
@@ -116,6 +144,30 @@ public static class LogoMaker
         }
         var icon = new SKBitmap(IconSize, IconSize, SKColorType.Rgba8888, SKAlphaType.Unpremul);
         icon.Pixels = [.. cover.Select(c => SKColors.White.WithAlpha((byte)Math.Round(255 * c)))];
+        return icon;
+    }
+
+    /// <summary>
+    /// The small logo as a radio wheel that draws flat shapes shows it: round, in a few flat colours. GTA V does; its
+    /// tool reduces the picture with the same code, so this is what the player will see.
+    /// </summary>
+    public static SKBitmap FlatIcon(SKBitmap small)
+    {
+        var rgb = new byte[IconSize * IconSize * 3];
+        SKColor[] pixels = small.Pixels;
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            SKColor c = pixels[i];      // what is transparent shows black, as in the game
+            (rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]) = ((byte)(c.Red * c.Alpha / 255), (byte)(c.Green * c.Alpha / 255), (byte)(c.Blue * c.Alpha / 255));
+        }
+        FlatColours.Picture flat = FlatColours.Reduce(rgb, IconSize);
+        var icon = new SKBitmap(IconSize, IconSize, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+        icon.Pixels = [.. flat.Index.Select((index, i) =>
+        {
+            FlatColours.Rgb c = flat.Colours[index];
+            double x = i % IconSize + 0.5 - IconSize / 2.0, y = i / IconSize + 0.5 - IconSize / 2.0;
+            return new SKColor(c.R, c.G, c.B, (byte)Math.Round(255 * Math.Clamp(IconSize / 2.0 - Math.Sqrt(x * x + y * y), 0, 1)));
+        })];
         return icon;
     }
 

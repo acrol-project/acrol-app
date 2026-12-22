@@ -46,6 +46,8 @@
               <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Refresh}" d:Ui.Hint="Check again" />
               <Button Classes="icon small" d:Ui.Icon="{DynamicResource Icon.Close}" d:Ui.Hint="Close" />
               <Button Classes="small" d:Ui.Icon="{DynamicResource Icon.Undo}" Content="Undo" />
+              <ToggleButton Classes="icon" d:Ui.Icon="{DynamicResource Icon.FlipSideways}" d:Ui.Hint="Mirror" IsChecked="True" />
+              <ToggleButton Classes="icon" d:Ui.Icon="{DynamicResource Icon.Link}" d:Ui.Hint="Same width and height" />
             </WrapPanel>
           </StackPanel>
         </Border>

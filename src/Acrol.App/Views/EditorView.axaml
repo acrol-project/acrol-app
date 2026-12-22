@@ -59,11 +59,11 @@
                     <TextBox Text="{Binding Tagline}" MaxLength="120" />
                   </d:Field>
 
-                  <!-- Two pictures, each with what belongs to it: the logo in colour, and the icon that the game draws on its radio wheel. -->
+                  <!-- Two pictures, each with what belongs to it: the logo, and what the game draws on its radio wheel. -->
                   <TextBlock Classes="heading" Text="Pictures" Margin="0,12,0,0" />
                   <Border Name="LogoCard" Classes="card">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
-                      <Border Classes="picture" Width="96" Height="96" VerticalAlignment="Top">
+                      <Border Classes="picture" Width="128" Height="128" VerticalAlignment="Top">
                         <Panel>
                           <PathIcon Classes="muted large" Data="{DynamicResource Icon.Picture}" IsVisible="{Binding !HasLogo}" />
                           <Image Source="{Binding Logo}" Stretch="Uniform" />
@@ -73,39 +73,63 @@
                         <StackPanel Orientation="Horizontal" Spacing="8">
                           <TextBlock Classes="strong" Text="Logo" VerticalAlignment="Center" />
                           <TextBlock Classes="required" Text="Required" VerticalAlignment="Center" />
-                          <d:HelpTip About="the logo" Text="The station's picture, in colour. ACROL shows it in your list of stations. Any PNG, JPEG, WebP, BMP or GIF picture: it is cut to a square." />
+                          <d:HelpTip About="the logo" Text="The station's picture. ACROL shows it in your list of stations, and so does the radio wheel unless you give the wheel another picture. Any PNG, JPEG, WebP, BMP or GIF picture: it is cut to a square." />
                         </StackPanel>
-                        <TextBlock Classes="muted" Text="In colour. Shown in your list of stations." TextWrapping="Wrap" />
+                        <TextBlock Classes="muted" Text="Shown in your list of stations." TextWrapping="Wrap" />
                         <Button Name="LogoButton" d:Ui.Icon="{DynamicResource Icon.Picture}" Content="{Binding LogoButtonText}" Command="{Binding ChooseLogoCommand}" HorizontalAlignment="Left" />
-                        <d:Field Label="Zoom" MaxWidth="240" HorizontalAlignment="Left" IsVisible="{Binding CanZoom}">
-                          <Slider Name="ZoomSlider" Width="240" Minimum="0.4" Maximum="2.5" SmallChange="0.05" LargeChange="0.2" Value="{Binding Zoom}" />
-                        </d:Field>
+
+                        <!-- Where the picture sits in the square. -->
+                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" IsVisible="{Binding HasLogo}">
+                          <TextBlock Classes="muted" Text="{Binding ScaleText}" VerticalAlignment="Center" />
+                          <Slider Name="ScaleSlider" Grid.Column="1" Minimum="0.25" Maximum="3" SmallChange="0.05" LargeChange="0.25" Value="{Binding ScaleX}" AutomationProperties.Name="{Binding ScaleText}" />
+                          <ToggleButton Name="SameScaleButton" Grid.Column="2" Classes="icon" d:Ui.Icon="{DynamicResource Icon.Link}" d:Ui.Hint="Same width and height" IsChecked="{Binding SameScale}" />
+                          <TextBlock Grid.Row="1" Classes="muted" Text="Height" VerticalAlignment="Center" IsVisible="{Binding !SameScale}" />
+                          <Slider Name="ScaleYSlider" Grid.Row="1" Grid.Column="1" Minimum="0.25" Maximum="3" SmallChange="0.05" LargeChange="0.25" Value="{Binding ScaleY}" IsVisible="{Binding !SameScale}" AutomationProperties.Name="Height" />
+                          <TextBlock Grid.Row="2" Classes="muted" Text="Sideways" VerticalAlignment="Center" />
+                          <Slider Name="OffsetXSlider" Grid.Row="2" Grid.Column="1" Minimum="-1" Maximum="1" SmallChange="0.02" LargeChange="0.1" Value="{Binding OffsetX}" AutomationProperties.Name="Sideways" />
+                          <TextBlock Grid.Row="3" Classes="muted" Text="Up or down" VerticalAlignment="Center" />
+                          <Slider Name="OffsetYSlider" Grid.Row="3" Grid.Column="1" Minimum="-1" Maximum="1" SmallChange="0.02" LargeChange="0.1" Value="{Binding OffsetY}" AutomationProperties.Name="Up or down" />
+                          <TextBlock Grid.Row="4" Classes="muted" Text="Behind it" VerticalAlignment="Center" />
+                          <ComboBox Name="BackdropBox" Grid.Row="4" Grid.Column="1" ItemsSource="{Binding Backdrops}" SelectedIndex="{Binding Backdrop}" MinWidth="140" VerticalAlignment="Center" ToolTip.Tip="What shows where the picture does not fill the square" AutomationProperties.Name="Behind the picture" />
+                        </Grid>
+                        <WrapPanel ItemSpacing="4" LineSpacing="8" IsVisible="{Binding HasLogo}">
+                          <ToggleButton Name="FlipXButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.FlipSideways}" d:Ui.Hint="Mirror" IsChecked="{Binding FlipX}" />
+                          <ToggleButton Name="FlipYButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.FlipUpsideDown}" d:Ui.Hint="Upside down" IsChecked="{Binding FlipY}" />
+                          <Button Name="TurnLeftButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.TurnLeft}" d:Ui.Hint="Turn left" Command="{Binding TurnLeftCommand}" />
+                          <Button Name="TurnRightButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.TurnRight}" d:Ui.Hint="Turn right" Command="{Binding TurnRightCommand}" />
+                          <Button Name="ResetPlaceButton" Classes="subtle" d:Ui.Icon="{DynamicResource Icon.Reset}" Content="Reset" Command="{Binding ResetPlaceCommand}" IsEnabled="{Binding IsPlaced}" Margin="8,0,0,0" />
+                        </WrapPanel>
                       </StackPanel>
                     </Grid>
                   </Border>
                   <Border Name="IconCard" Classes="card">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
-                      <Border Classes="wheel" Width="96" Height="96" VerticalAlignment="Top">
-                        <Image Source="{Binding Icon}" Stretch="Uniform" />
-                      </Border>
+                      <Panel Width="128" VerticalAlignment="Top">
+                        <Border Classes="wheel" Width="96" Height="96" HorizontalAlignment="Center">
+                          <Image Source="{Binding Icon}" Stretch="Uniform" />
+                        </Border>
+                      </Panel>
                       <StackPanel Grid.Column="1" Spacing="8">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                           <TextBlock Classes="strong" Text="Radio wheel icon" VerticalAlignment="Center" />
-                          <d:HelpTip About="the radio wheel icon" Text="What the game draws on its radio wheel: round, small, and only white on black. ACROL makes it from the logo. If the logo does not read well that way, use another picture for the icon: a simple, bold shape works best." />
+                          <d:HelpTip About="the radio wheel icon" Text="What the game draws on its radio wheel: small and round. It is the logo unless you choose another picture for it. GTA V draws it in areas of one colour each, eight colours at most, so a photograph looks like a poster there; the picture here shows it that way." />
                         </StackPanel>
-                        <TextBlock Classes="muted" Text="White on black, as on the game's radio wheel. Made once you choose a logo." TextWrapping="Wrap" IsVisible="{Binding !HasLogo}" />
+                        <TextBlock Classes="muted" Text="Made once you choose a logo." TextWrapping="Wrap" IsVisible="{Binding !HasLogo}" />
                         <StackPanel Spacing="8" IsVisible="{Binding HasLogo}">
-                          <TextBlock Classes="muted" TextWrapping="Wrap">
-                            <Run Text="White on black, as on the game's radio wheel." />
-                            <Run Text="{Binding IconSourceText, Mode=OneWay}" />
-                          </TextBlock>
-                          <d:Field Label="How much is white" MaxWidth="240" HorizontalAlignment="Left">
-                            <Slider Name="IconSlider" Width="240" Minimum="0.02" Maximum="0.98" SmallChange="0.02" LargeChange="0.1" Value="{Binding IconLevel}" />
-                          </d:Field>
-                          <CheckBox Content="Swap black and white" IsChecked="{Binding IconInverted}" />
-                          <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Classes="muted" Text="{Binding IconSourceText}" TextWrapping="Wrap" />
+                          <WrapPanel ItemSpacing="8" LineSpacing="8">
                             <Button Name="IconButton" d:Ui.Icon="{DynamicResource Icon.Picture}" Content="Use another picture" Command="{Binding ChooseIconCommand}" />
                             <Button Name="IconFromLogoButton" Classes="subtle" d:Ui.Icon="{DynamicResource Icon.Undo}" Content="Use the logo" Command="{Binding UseLogoForIconCommand}" IsVisible="{Binding HasOwnIcon}" />
+                          </WrapPanel>
+                          <StackPanel Spacing="4">
+                            <CheckBox Name="MonoBox" Content="White on black" IsChecked="{Binding IconMono}" />
+                            <TextBlock Classes="muted" Text="The game's own stations are white on black, so this blends in best." TextWrapping="Wrap" />
+                          </StackPanel>
+                          <StackPanel Spacing="8" IsVisible="{Binding IconMono}">
+                            <d:Field Label="How much is white" MaxWidth="240" HorizontalAlignment="Left">
+                              <Slider Name="IconSlider" Width="240" Minimum="0.02" Maximum="0.98" SmallChange="0.02" LargeChange="0.1" Value="{Binding IconLevel}" />
+                            </d:Field>
+                            <CheckBox Name="SwapBox" Content="Swap black and white" IsChecked="{Binding IconInverted}" />
                           </StackPanel>
                         </StackPanel>
                       </StackPanel>

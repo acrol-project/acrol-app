@@ -90,6 +90,8 @@ One icon, one meaning: `Icon.Remove` is never used for "close", `Icon.Update` on
 | `nav` (+ `here`) | A destination in the side bar | |
 | `row` | A whole row that opens what it shows | |
 
+A `ToggleButton` is a button that stays in, for something that is on or off, such as "mirrored" or "same width and height". It takes the same classes, and is tinted with the accent while it is on. For a setting with a sentence to it, use a tick box.
+
 `d:Ui.Icon` puts an icon in front of the text. A button of class `icon` must have `d:Ui.Hint`: one or two words that become its tooltip and its name for screen readers. A test checks this.
 
 ### NavItem and SectionItem

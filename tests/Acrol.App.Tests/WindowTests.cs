@@ -255,6 +255,35 @@ public sealed class WindowTests : IDisposable
             await Until(() => station.HasOwnIcon);
             Assert.Equal("Made from another picture.", station.IconSourceText);
             Picture(window, "editor-icon", all: true);
+            // White on black is a choice, and what belongs to it shows only then.
+            CheckBox mono = window.GetVisualDescendants().OfType<CheckBox>().Single(b => b.Name == "MonoBox");
+            bool WhiteShows() => window.GetVisualDescendants().OfType<Slider>().Any(s => s.Name == "IconSlider" && s.IsEffectivelyVisible);
+            Assert.Equal((false, false), (mono.IsChecked, WhiteShows()));
+            mono.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(station.IconMono && WhiteShows() && station.Project.Json["logoMono"] != null);
+            window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "IconCard").BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+            Picture(window, "editor-icon-mono", all: true);
+            mono.IsChecked = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Null(station.Project.Json["logoMono"]);
+            Assert.False(WhiteShows());
+            // The logo is placed with what is in its card.
+            window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "LogoCard").BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+            Slider height = window.GetVisualDescendants().OfType<Slider>().Single(s => s.Name == "ScaleYSlider");
+            Assert.False(height.IsEffectivelyVisible);
+            Click(window, "SameScaleButton");
+            Assert.True(!station.SameScale && height.IsEffectivelyVisible);
+            Click(window, "FlipXButton");
+            Click(window, "TurnRightButton");
+            Assert.Equal((true, 1, true), (station.FlipX, station.Turns, station.IsPlaced));
+            station.ScaleX = 0.6;
+            station.OffsetY = -0.4;
+            Picture(window, "editor-logo-placed", all: true);
+            Click(window, "ResetPlaceButton");
+            Assert.Equal((false, 0, false, true, 1.0), (station.FlipX, station.Turns, station.IsPlaced, station.SameScale, station.ScaleX));
             Click(window, "IconFromLogoButton");
             await Until(() => !station.HasOwnIcon);
             platform.Files.Clear();

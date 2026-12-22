@@ -246,6 +246,7 @@ public sealed class MakerTests : IDisposable
         station = model.Maker.Station!;
         station.Name = "By App";
         station.Lists[1].Rows[0].HostName = "Samuel";       // one clip of two: a new host
+        station.IconMono = true;
         station.IconLevel = 0.4;
         Assert.True(station.Save());
         JObject json = Manifest(station);
@@ -369,37 +370,172 @@ public sealed class MakerTests : IDisposable
         Assert.Equal(stopped, _platform.Gain);
     }
 
+    /// <summary>A square picture with a quarter of each colour: red and green above, blue and white below.</summary>
+    private static SKBitmap Quarters(int width = 200, int height = 200)
+    {
+        var picture = new SKBitmap(width, height);
+        using var canvas = new SKCanvas(picture);
+        foreach ((int x, int y, SKColor colour) in ((int, int, SKColor)[])[(0, 0, SKColors.Red), (1, 0, SKColors.Lime), (0, 1, SKColors.Blue), (1, 1, SKColors.White)])
+        {
+            using var paint = new SKPaint { Color = colour };
+            canvas.DrawRect(SKRect.Create(x * width / 2f, y * height / 2f, width / 2f, height / 2f), paint);
+        }
+        return picture;
+    }
+
     [Fact]
-    public async Task The_wheel_icon_says_what_it_is_made_from()
+    public void A_picture_can_be_moved_scaled_flipped_and_turned_in_its_square()
+    {
+        using SKBitmap picture = Quarters();
+        (SKColor, SKColor, SKColor, SKColor) Corners(Placement place)
+        {
+            using SKBitmap logo = LogoMaker.Logo(picture, place);
+            return (logo.GetPixel(128, 128), logo.GetPixel(384, 128), logo.GetPixel(128, 384), logo.GetPixel(384, 384));
+        }
+        Placement centred = Placement.Centred;
+        Assert.Equal((SKColors.Red, SKColors.Lime, SKColors.Blue, SKColors.White), Corners(centred));
+        Assert.Equal((SKColors.Lime, SKColors.Red, SKColors.White, SKColors.Blue), Corners(centred with { FlipX = true }));
+        Assert.Equal((SKColors.Blue, SKColors.White, SKColors.Red, SKColors.Lime), Corners(centred with { FlipY = true }));
+        // A quarter turn to the right: what was at the left is at the top.
+        Assert.Equal((SKColors.Blue, SKColors.Red, SKColors.White, SKColors.Lime), Corners(centred with { Turns = 1 }));
+        Assert.Equal(Corners(centred with { Turns = 3 }), Corners(centred with { Turns = -1 }));
+        Assert.Equal(Corners(centred with { FlipX = true, FlipY = true }), Corners(centred with { Turns = 2 }));
+
+        // Half the size: the picture is in the middle, and what is behind it shows around it.
+        using (SKBitmap small = LogoMaker.Logo(picture, centred with { ScaleX = 0.5, ScaleY = 0.5, Backdrop = Backdrop.White }))
+            Assert.Equal((SKColors.White, SKColors.Red, SKColors.White), (small.GetPixel(10, 10), small.GetPixel(200, 200), small.GetPixel(500, 256)));
+        // Half as wide only: it still reaches the top and the bottom.
+        using (SKBitmap narrow = LogoMaker.Logo(picture, centred with { ScaleX = 0.5, Backdrop = Backdrop.Black }))
+            Assert.Equal((SKColors.Black, SKColors.Red, SKColors.Blue), (narrow.GetPixel(10, 256), narrow.GetPixel(200, 10), narrow.GetPixel(200, 500)));
+
+        // All the way to the right: half of a picture that just fills the square is still in it.
+        Assert.Equal((SKColors.Black, SKColors.Red), (Corners(centred with { OffsetX = 1, Backdrop = Backdrop.Black }).Item1, Corners(centred with { OffsetX = 1 }).Item2));
+        Assert.Equal(SKColors.Red, Corners(centred with { OffsetY = 1 }).Item3);
+        // A wide picture: all the way to a side shows its far end, and nothing behind it.
+        using SKBitmap wide = Quarters(400, 200);
+        using (SKBitmap left = LogoMaker.Logo(wide, centred with { OffsetX = 1 }))
+            Assert.Equal((SKColors.Red, SKColors.Red, SKColors.Blue), (left.GetPixel(2, 128), left.GetPixel(509, 128), left.GetPixel(509, 384)));
+        using (SKBitmap right = LogoMaker.Logo(wide, centred with { OffsetX = -1 }))
+            Assert.Equal((SKColors.Lime, SKColors.Lime), (right.GetPixel(2, 128), right.GetPixel(509, 128)));
+    }
+
+    [Fact]
+    public async Task The_logo_is_placed_with_sliders_and_buttons()
+    {
+        MainViewModel model = await Start();
+        StationEditor station = await Create(model, "Place FM");
+        station.ScaleX = 2;         // nothing to place yet
+        Assert.Equal((1, false), (station.ScaleX, station.IsPlaced));
+        Directory.CreateDirectory(Music);
+        string file = Path.Combine(Music, "quarters.png");
+        using (SKBitmap picture = Quarters()) File.WriteAllBytes(file, LogoMaker.Png(picture));
+        await station.UsePicture(file);
+        byte[] Logo() { Assert.True(station.Save()); return File.ReadAllBytes(Path.Combine(station.Folder, (string)station.Project.Json["logo"]!)); }
+        SKColor At(int x, int y) { using SKBitmap logo = SKBitmap.Decode(Logo()); return logo.GetPixel(x, y); }
+        byte[] centred = Logo();
+        Assert.Equal(("Size", true, false), (station.ScaleText, station.SameScale, station.IsPlaced));
+
+        // Width and height go together until they are let go of each other.
+        station.ScaleX = 0.5;
+        Assert.Equal((0.5, 0.5, true), (station.ScaleX, station.ScaleY, station.IsPlaced));
+        station.SameScale = false;
+        station.ScaleY = 1;
+        Assert.Equal((0.5, 1, "Width"), (station.ScaleX, station.ScaleY, station.ScaleText));
+        Assert.Equal((SKColors.Red, SKColors.Blue), (At(200, 10), At(200, 500)));
+        station.SameScale = true;
+        Assert.Equal((0.5, 0.5), (station.ScaleX, station.ScaleY));
+
+        station.ResetPlaceCommand.Execute(null);
+        Assert.Equal((1, 1, false), (station.ScaleX, station.ScaleY, station.IsPlaced));
+        Assert.Equal(centred, Logo());
+        station.FlipX = true;
+        Assert.Equal(SKColors.Lime, At(128, 128));
+        station.FlipX = false;
+        station.TurnRightCommand.Execute(null);
+        Assert.Equal((1, SKColors.Blue), (station.Turns, At(128, 128)));
+        station.TurnLeftCommand.Execute(null);
+        station.TurnLeftCommand.Execute(null);
+        Assert.Equal((3, SKColors.Lime), (station.Turns, At(128, 128)));
+        station.ResetPlaceCommand.Execute(null);
+        station.OffsetX = 1;
+        station.Backdrop = 2;
+        Assert.Equal((SKColors.White, SKColors.Red), (At(128, 128), At(384, 128)));
+        station.ResetPlaceCommand.Execute(null);
+        Assert.Equal((0, 0), (station.OffsetX, station.Backdrop));
+
+        // A station that is opened again starts from its logo as it is, and the picture it came with is not written over.
+        string folder = station.Folder, first = (string)station.Project.Json["logo"]!;
+        Assert.Equal(centred, Logo());
+        model.Maker.CloseStation();
+        await model.Maker.OpenStation(folder);
+        station = model.Maker.Station!;
+        Assert.False(station.IsPlaced);
+        station.FlipY = true;
+        Assert.Equal(SKColors.Blue, At(128, 128));
+        Assert.NotEqual(first, (string)station.Project.Json["logo"]!);
+        Assert.Equal(centred, File.ReadAllBytes(Path.Combine(folder, first)));
+    }
+
+    [Fact]
+    public async Task The_wheel_shows_the_logo_or_another_picture_as_it_is_or_white_on_black()
     {
         MainViewModel model = await Start();
         StationEditor station = await Create(model, "Icon FM");
-        Assert.Equal(("Choose picture", false), (station.LogoButtonText, station.HasLogo));
+        Assert.Equal(("Choose picture", false, false), (station.LogoButtonText, station.HasLogo, station.IconMono));
         _platform.Files.Add(Samples.Picture(Music, "cover.png", 600, 600, SKColors.Navy, SKColors.Gold));
         await station.ChooseLogoCommand.ExecuteAsync(null);
-        Assert.Equal(("Change picture", "Made from the logo.", false), (station.LogoButtonText, station.IconSourceText, station.HasOwnIcon));
+        JObject json = station.Project.Json;
+        byte[] File_(string field) { Assert.True(station.Save()); return File.ReadAllBytes(Path.Combine(station.Folder, (string)json[field]!)); }
 
+        // As it is: the wheel shows the logo, and nothing is made white on black unless that is asked for.
+        Assert.Equal(("Change picture", "Made from the logo.", false, false), (station.LogoButtonText, station.IconSourceText, station.HasOwnIcon, station.IconMono));
+        Assert.NotNull(station.Icon);
+        Assert.Null(json["logoMono"]);
+        byte[] small = File_("logoSmall");
+        using (SKBitmap decoded = SKBitmap.Decode(small)) Assert.Equal((128, true, true), (decoded.Width, decoded.GetPixel(64, 64).Red > 200, decoded.GetPixel(5, 64).Blue > 100));
+        Assert.True(station.IsReady || station.Problems.All(p => !p.Contains("icon")), string.Join("\n", station.Problems));
+
+        // White on black, like the game's own.
+        station.IconMono = true;
+        byte[] mono = File_("logoMono");
+        using (SKBitmap decoded = SKBitmap.Decode(mono)) Assert.Equal((255, 0), (decoded.GetPixel(64, 64).Alpha, decoded.GetPixel(20, 64).Alpha));
+        station.IconInverted = !station.IconInverted;
+        Assert.NotEqual(mono, File_("logoMono"));
+        station.IconMono = false;
+        Assert.Null(json["logoMono"]);
+        Assert.True(station.Save());
+        Assert.Null(Manifest(station)["logoMono"]);
+
+        // Another picture for the wheel: the logo can change without it.
         _platform.Files.Clear();
         _platform.Files.Add(Samples.Picture(Music, "mark.png", 300, 300, SKColors.White, SKColors.Black));
         await station.ChooseIconCommand.ExecuteAsync(null);
         Assert.Equal(("Made from another picture.", true), (station.IconSourceText, station.HasOwnIcon));
-        byte[] Icon() { Assert.True(station.Save()); return File.ReadAllBytes(Path.Combine(station.Folder, (string)station.Project.Json["logoMono"]!)); }
-        byte[] own = Icon();
-        station.Zoom = 1.5;         // the logo changes; an icon with its own picture does not
-        Assert.Equal(own, Icon());
+        byte[] own = File_("logoSmall");
+        Assert.NotEqual(small, own);
+        station.ScaleX = 1.5;
+        Assert.Equal(own, File_("logoSmall"));
+        _platform.Files.Clear();
+        _platform.Files.Add(Samples.Picture(Music, "other.png", 600, 600, SKColors.DarkGreen, SKColors.Gold));
+        await station.ChooseLogoCommand.ExecuteAsync(null);
+        Assert.Equal(own, File_("logoSmall"));
+        Assert.True(station.HasOwnIcon);
 
-        station.UseLogoForIconCommand.Execute(null);
-        Assert.Equal(("Made from the logo.", false), (station.IconSourceText, station.HasOwnIcon));
-        Assert.NotEqual(own, Icon());
-
-        // Opened again: what the icon was made from is not kept, and the card does not pretend to know.
+        // Opened again, the station still knows that the wheel has a picture of its own, and whether it is white on black.
+        station.IconMono = true;
+        Assert.True(station.Save());
         string folder = station.Folder;
         model.Maker.CloseStation();
         await model.Maker.OpenStation(folder);
         station = model.Maker.Station!;
-        Assert.Equal("Changing it here makes it again from the logo.", station.IconSourceText);
-        station.IconLevel = 0.3;
-        Assert.Equal("Made from the logo.", station.IconSourceText);
+        json = station.Project.Json;
+        Assert.Equal((true, true, "Made from another picture."), (station.IconMono, station.HasOwnIcon, station.IconSourceText));
+        station.IconLevel = 0.3;        // made again from the wheel's own picture, not from the logo
+        using (SKBitmap decoded = SKBitmap.Decode(File_("logoMono"))) Assert.Equal((0, 255), (decoded.GetPixel(64, 64).Alpha, decoded.GetPixel(20, 64).Alpha));
+
+        station.UseLogoForIconCommand.Execute(null);
+        Assert.Equal(("Made from the logo.", false), (station.IconSourceText, station.HasOwnIcon));
+        using (SKBitmap decoded = SKBitmap.Decode(File_("logoSmall"))) Assert.True(decoded.GetPixel(5, 64).Green > 60 && decoded.GetPixel(5, 64).Red < 40);
     }
 
     [Fact]
