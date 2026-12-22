@@ -1,0 +1,32 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="using:Acrol.App.Design">
+  <!-- SaveMark: saved or not, as a floppy disk. The shape changes with the colour, so that the colour is not all that tells. -->
+  <ControlTheme x:Key="{x:Type d:SaveMark}" TargetType="d:SaveMark">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource Neutral.Icon}" />
+    <Setter Property="Tag" Value="{DynamicResource Icon.Save}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <!-- A background, so that the whole square answers to the mouse and shows the hint. -->
+        <Border Background="Transparent" Width="{DynamicResource Size.ControlSmall}" Height="{DynamicResource Size.ControlSmall}">
+          <PathIcon Width="{DynamicResource Size.Icon}" Height="{DynamicResource Size.Icon}" Data="{TemplateBinding Tag}" Foreground="{TemplateBinding Foreground}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:none">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^:saved">
+      <Setter Property="Foreground" Value="{DynamicResource Good.Icon}" />
+    </Style>
+    <Style Selector="^:unsaved">
+      <Setter Property="Foreground" Value="{DynamicResource Warn.Icon}" />
+      <Setter Property="Tag" Value="{DynamicResource Icon.SaveEdit}" />
+    </Style>
+    <Style Selector="^:saving">
+      <Setter Property="Tag" Value="{DynamicResource Icon.SaveSync}" />
+    </Style>
+    <Style Selector="^:failed">
+      <Setter Property="Foreground" Value="{DynamicResource Bad.Icon}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

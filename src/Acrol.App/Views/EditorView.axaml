@@ -1,10 +1,17 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:Acrol.App.ViewModels" xmlns:d="using:Acrol.App.Design"
+             xmlns:vm="using:Acrol.App.ViewModels" xmlns:d="using:Acrol.App.Design" xmlns:v="using:Acrol.App.Views"
              x:Class="Acrol.App.Views.EditorView" x:DataType="vm:MainViewModel">
+  <UserControl.Resources>
+    <!-- The columns of a table of sounds: listen, two wide ones, length, volume, cut, remove. Its headings and its rows both take them from here. -->
+    <x:String x:Key="Columns.Sounds">32,3*,2*,72,116,32,32</x:String>
+  </UserControl.Resources>
   <!-- One station, open. Its parts are at the left, each with a mark; the bar at the bottom always names the next thing to do.
        A new feature of stations becomes a new part. -->
   <Grid RowDefinitions="Auto,Auto,*,Auto">
-    <d:PageHeader Trail="Stations" Title="{Binding Maker.Station.Heading}" Note="{Binding Maker.Station.SaveText}" BackCommand="{Binding UpCommand}">
+    <d:PageHeader Trail="Stations" Title="{Binding Maker.Station.Heading}" Note="{Binding Maker.Station.SaveProblem}" BackCommand="{Binding UpCommand}">
+      <d:PageHeader.Aside>
+        <d:SaveMark Name="SaveMark" State="{Binding Maker.Station.SaveState, FallbackValue=None}" Hint="{Binding Maker.Station.SaveText}" />
+      </d:PageHeader.Aside>
       <Button Classes="subtle" d:Ui.Icon="{DynamicResource Icon.FolderOpen}" Content="Folder" ToolTip.Tip="Show the folder this station is made in" Command="{Binding Maker.Station.ShowFolderCommand}" />
     </d:PageHeader>
 
@@ -76,32 +83,16 @@
                           <d:HelpTip About="the logo" Text="The station's picture. ACROL shows it in your list of stations, and so does the radio wheel unless you give the wheel another picture. Any PNG, JPEG, WebP, BMP or GIF picture: it is cut to a square." />
                         </StackPanel>
                         <TextBlock Classes="muted" Text="Shown in your list of stations." TextWrapping="Wrap" />
-                        <Button Name="LogoButton" d:Ui.Icon="{DynamicResource Icon.Picture}" Content="{Binding LogoButtonText}" Command="{Binding ChooseLogoCommand}" HorizontalAlignment="Left" />
-
-                        <!-- Where the picture sits in the square. -->
-                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" IsVisible="{Binding HasLogo}">
-                          <TextBlock Classes="muted" Text="{Binding ScaleText}" VerticalAlignment="Center" />
-                          <Slider Name="ScaleSlider" Grid.Column="1" Minimum="0.25" Maximum="3" SmallChange="0.05" LargeChange="0.25" Value="{Binding ScaleX}" AutomationProperties.Name="{Binding ScaleText}" />
-                          <ToggleButton Name="SameScaleButton" Grid.Column="2" Classes="icon" d:Ui.Icon="{DynamicResource Icon.Link}" d:Ui.Hint="Same width and height" IsChecked="{Binding SameScale}" />
-                          <TextBlock Grid.Row="1" Classes="muted" Text="Height" VerticalAlignment="Center" IsVisible="{Binding !SameScale}" />
-                          <Slider Name="ScaleYSlider" Grid.Row="1" Grid.Column="1" Minimum="0.25" Maximum="3" SmallChange="0.05" LargeChange="0.25" Value="{Binding ScaleY}" IsVisible="{Binding !SameScale}" AutomationProperties.Name="Height" />
-                          <TextBlock Grid.Row="2" Classes="muted" Text="Sideways" VerticalAlignment="Center" />
-                          <Slider Name="OffsetXSlider" Grid.Row="2" Grid.Column="1" Minimum="-1" Maximum="1" SmallChange="0.02" LargeChange="0.1" Value="{Binding OffsetX}" AutomationProperties.Name="Sideways" />
-                          <TextBlock Grid.Row="3" Classes="muted" Text="Up or down" VerticalAlignment="Center" />
-                          <Slider Name="OffsetYSlider" Grid.Row="3" Grid.Column="1" Minimum="-1" Maximum="1" SmallChange="0.02" LargeChange="0.1" Value="{Binding OffsetY}" AutomationProperties.Name="Up or down" />
-                          <TextBlock Grid.Row="4" Classes="muted" Text="Turn" VerticalAlignment="Center" />
-                          <Slider Name="AngleSlider" Grid.Row="4" Grid.Column="1" Minimum="-180" Maximum="180" SmallChange="1" LargeChange="15" Value="{Binding Angle}" AutomationProperties.Name="Turn" />
-                          <TextBlock Grid.Row="4" Grid.Column="2" Classes="muted num" Text="{Binding Angle, StringFormat={}{0:0}°}" VerticalAlignment="Center" HorizontalAlignment="Right" />
-                          <TextBlock Grid.Row="5" Classes="muted" Text="Behind it" VerticalAlignment="Center" />
-                          <ComboBox Name="BackdropBox" Grid.Row="5" Grid.Column="1" ItemsSource="{Binding Backdrops}" SelectedIndex="{Binding Backdrop}" MinWidth="140" VerticalAlignment="Center" ToolTip.Tip="What shows where the picture does not fill the square" AutomationProperties.Name="Behind the picture" />
-                        </Grid>
-                        <WrapPanel ItemSpacing="4" LineSpacing="8" IsVisible="{Binding HasLogo}">
-                          <ToggleButton Name="FlipXButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.FlipSideways}" d:Ui.Hint="Mirror" IsChecked="{Binding FlipX}" />
-                          <ToggleButton Name="FlipYButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.FlipUpsideDown}" d:Ui.Hint="Upside down" IsChecked="{Binding FlipY}" />
-                          <Button Name="TurnLeftButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.TurnLeft}" d:Ui.Hint="Quarter turn left" Command="{Binding TurnLeftCommand}" />
-                          <Button Name="TurnRightButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.TurnRight}" d:Ui.Hint="Quarter turn right" Command="{Binding TurnRightCommand}" />
-                          <Button Name="ResetPlaceButton" Classes="subtle" d:Ui.Icon="{DynamicResource Icon.Reset}" Content="Reset" Command="{Binding ResetPlaceCommand}" IsEnabled="{Binding IsPlaced}" Margin="8,0,0,0" />
+                        <WrapPanel ItemSpacing="8" LineSpacing="8">
+                          <Button Name="LogoButton" d:Ui.Icon="{DynamicResource Icon.Picture}" Content="{Binding LogoButtonText}" Command="{Binding ChooseLogoCommand}" />
+                          <ToggleButton Name="LogoEditButton" d:Ui.Icon="{DynamicResource Icon.Edit}" Content="Edit" ToolTip.Tip="Size, place, mirror and turn" IsChecked="{Binding LogoPlace.IsEditing}"
+                                        Classes.changed="{Binding LogoPlace.IsPlaced}" IsVisible="{Binding HasLogo}" />
                         </WrapPanel>
+
+                        <!-- Where the picture sits in the square: closed until the pen is pressed. -->
+                        <Panel IsVisible="{Binding LogoPlace.IsEditing}">
+                          <v:PlacementView DataContext="{Binding LogoPlace}" />
+                        </Panel>
                       </StackPanel>
                     </Grid>
                   </Border>
@@ -123,7 +114,12 @@
                           <WrapPanel ItemSpacing="8" LineSpacing="8">
                             <Button Name="IconButton" d:Ui.Icon="{DynamicResource Icon.Picture}" Content="Use another picture" Command="{Binding ChooseIconCommand}" />
                             <Button Name="IconFromLogoButton" Classes="subtle" d:Ui.Icon="{DynamicResource Icon.Undo}" Content="Use the logo" Command="{Binding UseLogoForIconCommand}" IsVisible="{Binding HasOwnIcon}" />
+                            <ToggleButton Name="IconEditButton" d:Ui.Icon="{DynamicResource Icon.Edit}" Content="Edit" ToolTip.Tip="Size, place, mirror and turn" IsChecked="{Binding IconPlace.IsEditing}"
+                                          Classes.changed="{Binding IconPlace.IsPlaced}" IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
                           </WrapPanel>
+                          <Panel IsVisible="{Binding IconPlace.IsEditing}">
+                            <v:PlacementView DataContext="{Binding IconPlace}" />
+                          </Panel>
                           <StackPanel Spacing="4">
                             <CheckBox Name="MonoBox" Content="White on black" IsChecked="{Binding IconMono}" />
                             <TextBlock Classes="muted" Text="The game's own stations are white on black, so this blends in best." TextWrapping="Wrap" />
@@ -143,13 +139,30 @@
 
               <!-- One list of sounds, as a table. -->
               <DockPanel IsVisible="{Binding OnList}">
-                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,8">
-                  <StackPanel VerticalAlignment="Center">
-                    <TextBlock Classes="subtitle" Text="{Binding Shown.Title}" />
-                    <TextBlock Classes="muted" Text="{Binding Shown.Help}" TextWrapping="Wrap" IsVisible="{Binding Shown.HasRows}" />
-                  </StackPanel>
-                  <Button Name="AddSoundsButton" Grid.Column="1" d:Ui.Icon="{DynamicResource Icon.Add}" Content="{Binding Shown.AddText}" Command="{Binding AddSoundsCommand}" IsVisible="{Binding Shown.HasRows}" />
-                  <Button Name="ListMoreButton" Grid.Column="2" Classes="icon" d:Ui.Icon="{DynamicResource Icon.More}" d:Ui.Hint="More" IsVisible="{Binding CanRemoveAll}">
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                  <TextBlock Classes="subtitle" Text="{Binding Shown.Title}" />
+                  <TextBlock Classes="muted" Text="{Binding Shown.Help}" TextWrapping="Wrap" IsVisible="{Binding Shown.HasRows}" />
+                </StackPanel>
+                <!-- Search, how many there are, and adding more. The search box gives way first when the window is narrow. -->
+                <Grid DockPanel.Dock="Top" ColumnSpacing="8" Margin="0,0,0,4" IsVisible="{Binding Shown.HasRows}">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="20*" MaxWidth="280" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBox Name="SearchBox" Text="{Binding Shown.Search}" PlaceholderText="{Binding Shown.SearchHint}" MaxLength="80" AutomationProperties.Name="{Binding Shown.SearchHint}" ToolTip.Tip="Ctrl+F">
+                    <TextBox.InnerLeftContent>
+                      <PathIcon Classes="muted" Data="{DynamicResource Icon.Search}" Margin="8,0,0,0" />
+                    </TextBox.InnerLeftContent>
+                    <TextBox.InnerRightContent>
+                      <Button Name="ClearSearchButton" Classes="icon small" d:Ui.Icon="{DynamicResource Icon.Close}" d:Ui.Hint="Clear the search" Command="{Binding Shown.ClearSearchCommand}" IsVisible="{Binding Shown.IsSearching}" />
+                    </TextBox.InnerRightContent>
+                  </TextBox>
+                  <TextBlock Name="CountText" Grid.Column="1" Classes="muted num" Text="{Binding Shown.CountText}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                  <Button Name="AddSoundsButton" Grid.Column="3" d:Ui.Icon="{DynamicResource Icon.Add}" Content="{Binding Shown.AddText}" Command="{Binding AddSoundsCommand}" />
+                  <Button Name="ListMoreButton" Grid.Column="4" Classes="icon" d:Ui.Icon="{DynamicResource Icon.More}" d:Ui.Hint="More" IsVisible="{Binding CanRemoveAll}">
                     <Button.Flyout>
                       <MenuFlyout Placement="BottomEdgeAlignedRight">
                         <MenuItem Header="Remove all" Command="{Binding RemoveAllCommand}">
@@ -159,25 +172,32 @@
                     </Button.Flyout>
                   </Button>
                 </Grid>
+                <!-- The headings: a click on one sorts by it. Their columns are those of the rows. -->
                 <Border DockPanel.Dock="Top" Classes="row" Padding="0,4" IsVisible="{Binding Shown.HasRows}">
-                  <Grid ColumnDefinitions="32,*,*,48,116,32" ColumnSpacing="8">
-                    <TextBlock Grid.Column="1" Classes="heading" Text="{Binding Shown.ColumnOne}" Margin="8,0,0,0" />
-                    <TextBlock Grid.Column="2" Classes="heading" Text="{Binding Shown.ColumnTwo}" Margin="8,0,0,0" />
-                    <TextBlock Grid.Column="3" Classes="heading" Text="Length" HorizontalAlignment="Right" />
+                  <Grid Name="SoundHeadings" d:Ui.Columns="{StaticResource Columns.Sounds}" ColumnSpacing="8">
+                    <d:SortHeader Name="SortOneHeader" Grid.Column="1" Text="{Binding Shown.ColumnOne}" Direction="{Binding Shown.SortOne}" Command="{Binding Shown.SortCommand}" CommandParameter="{x:Static vm:SoundColumn.One}" />
+                    <d:SortHeader Name="SortTwoHeader" Grid.Column="2" Text="{Binding Shown.ColumnTwo}" Direction="{Binding Shown.SortTwo}" Command="{Binding Shown.SortCommand}" CommandParameter="{x:Static vm:SoundColumn.Two}" IsVisible="{Binding Shown.HasColumnTwo}" />
+                    <d:SortHeader Name="SortLengthHeader" Grid.Column="3" Text="Length" UpText="shortest first" DownText="longest first" HorizontalAlignment="Right" Direction="{Binding Shown.SortLength}" Command="{Binding Shown.SortCommand}" CommandParameter="{x:Static vm:SoundColumn.Length}" />
                     <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
                       <TextBlock Classes="heading" Text="Volume" VerticalAlignment="Center" />
                       <d:HelpTip About="the volume" Text="ACROL already brings every sound to the same loudness. Change this only for one that should stand out or stay in the background: each step is 1 dB, from -24 to +24. Press play and change it: you hear it at once, as loud as it will be in the game." />
                     </StackPanel>
                   </Grid>
                 </Border>
-                <ScrollViewer>
+                <ScrollViewer d:Ui.StartOver="{Binding Shown.Arrangement}">
                   <StackPanel>
-                    <ItemsControl ItemsSource="{Binding Shown.Rows}">
+                    <!-- Rows are made only where they are in view, so that a list of a thousand songs opens and scrolls like one of ten. -->
+                    <ItemsControl Name="SoundRows" ItemsSource="{Binding Shown.View}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:SoundRow">
                           <Border Classes="row" Padding="0,4" d:Ui.Reveal="{Binding IsTrimShown}">
                             <StackPanel Spacing="4">
-                              <Grid ColumnDefinitions="32,*,*,48,116,32,32" ColumnSpacing="8">
+                              <Grid d:Ui.Columns="{StaticResource Columns.Sounds}" ColumnSpacing="8">
                                 <Panel>
                                   <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Play}" d:Ui.Hint="Listen" Command="{Binding PlayCommand}" IsVisible="{Binding !IsPlaying}" />
                                   <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Stop}" d:Ui.Hint="Stop" Command="{Binding PlayCommand}" IsVisible="{Binding IsPlaying}" Foreground="{DynamicResource Accent}" />
@@ -186,7 +206,7 @@
                                 <TextBox Grid.Column="2" Classes="inline" Text="{Binding Artist}" PlaceholderText="Artist" MaxLength="120" AutomationProperties.Name="Artist" IsVisible="{Binding IsSong}" />
                                 <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding File}" Margin="8,0,0,0" IsVisible="{Binding !IsSong}" />
                                 <TextBox Grid.Column="2" Classes="inline" Text="{Binding HostName}" PlaceholderText="Name of the host" MaxLength="60" AutomationProperties.Name="Host" IsVisible="{Binding IsClip}" />
-                                <TextBlock Grid.Column="3" Classes="muted num" Text="{Binding LengthText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="3" Classes="muted num" Text="{Binding LengthText}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
                                 <!-- Minus at the left, plus at the right, and the number between them opens a slider. -->
                                 <Border Grid.Column="4" Classes="stepper">
                                 <Grid ColumnDefinitions="28,*,28">
@@ -212,7 +232,10 @@
                                 <Button Grid.Column="6" Classes="icon" d:Ui.Icon="{DynamicResource Icon.Remove}" d:Ui.Hint="Remove" Command="{Binding RemoveCommand}" />
                               </Grid>
                               <!-- Where the sound starts and ends, and how it fades: drawn along its length, with two handles to drag. -->
-                              <Border Classes="card" Margin="0,4,0,8" IsVisible="{Binding IsTrimming}">
+                              <ContentControl Content="{Binding Trimmed}" IsVisible="{Binding IsTrimming}" HorizontalContentAlignment="Stretch">
+                              <ContentControl.ContentTemplate>
+                              <DataTemplate x:DataType="vm:SoundRow">
+                              <Border Classes="card" Margin="0,4,0,8">
                                 <StackPanel Spacing="8">
                                   <TextBlock Classes="muted" Text="Reading the sound" IsVisible="{Binding IsReading}" />
                                   <StackPanel Spacing="8" IsVisible="{Binding CanTrim}">
@@ -256,6 +279,9 @@
                                   </StackPanel>
                                 </StackPanel>
                               </Border>
+                              </DataTemplate>
+                              </ContentControl.ContentTemplate>
+                              </ContentControl>
                               <Grid ColumnDefinitions="32,Auto,*" ColumnSpacing="8" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
                                 <PathIcon Grid.Column="1" Classes="bad" Data="{DynamicResource Icon.Error}" VerticalAlignment="Top" />
                                 <TextBlock Grid.Column="2" Classes="muted" Foreground="{DynamicResource Bad.Text}" Text="{Binding Problem}" TextWrapping="Wrap" />
@@ -269,6 +295,9 @@
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <d:EmptyState Name="NothingFound" Title="Nothing found" Text="{Binding Shown.NothingFoundText}" IsVisible="{Binding Shown.NothingFound}">
+                      <Button Name="ClearSearchLink" d:Ui.Icon="{DynamicResource Icon.Close}" Content="Clear the search" Command="{Binding Shown.ClearSearchCommand}" />
+                    </d:EmptyState>
                     <d:EmptyState Title="{Binding Shown.EmptyTitle}" Text="{Binding Shown.Help}" IsVisible="{Binding Shown.IsEmpty}">
                       <Button Name="AddFirstButton" Classes="primary" d:Ui.Icon="{DynamicResource Icon.Add}" Content="{Binding Shown.AddText}" Command="{Binding AddSoundsCommand}" />
                     </d:EmptyState>

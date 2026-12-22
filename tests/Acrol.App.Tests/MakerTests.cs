@@ -1,3 +1,4 @@
+using Acrol.App.Design;
 using Acrol.App.Making;
 using Acrol.App.ViewModels;
 using Acrol.Authoring;
@@ -318,13 +319,157 @@ public sealed class MakerTests : IDisposable
         string song = Samples.Sound(Music, "con.mp3", "Con", "A");
         await station.Add(station.Lists[0], [song]);
         station.Lists[0].Rows[0].RemoveCommand.Execute(null);
-        await station.Add(station.Lists[0], [song, song, Path.Combine(station.Folder, "audio", "song-con.mp3")]);
+        // The first one is new to the list. The two others are that same file again: asked about, and added on a yes.
+        Task adding = station.Add(station.Lists[0], [song, song, Path.Combine(station.Folder, "audio", "song-con.mp3")]);
+        string asked = await Answer(model, "2 songs are already in this station", yes: true);
+        await adding;
+        Assert.Contains("con.mp3: the same file as \u201cCon\u201d by A", asked);
+        Assert.Contains("song-con.mp3: the same file as \u201cCon\u201d by A", asked);
+        Assert.Contains("The others are in the station.", asked);
         Assert.Single(Directory.GetFiles(Path.Combine(station.Folder, "audio")));
         Assert.Equal(["con", "con-2", "con-3"], station.Project.Entries("tracks").Select(t => (string?)t["id"]));
         Samples.Sound(Music, "con.mp3", "Other", "A", seconds: 5);
         await station.Add(station.Lists[0], [song]);
         Assert.Equal("audio/song-con-2.mp3", station.Lists[0].Rows[3].File);
         Assert.True(File.Exists(song));
+    }
+
+    [FfmpegFact]
+    public async Task A_sound_that_is_already_there_is_asked_about()
+    {
+        MainViewModel model = await Start();
+        StationEditor station = await Create(model, "Twice FM");
+        SoundList songs = station.Lists[0], jingles = station.Lists.Single(l => l.Key == "idents");
+        string one = Samples.Sound(Music, "one.mp3", "Midnight Road", "The Examples");
+        await station.Add(songs, [one]);
+        Assert.True(station.Save());
+
+        async Task<string> Asked(SoundList list, string title, bool yes, params string[] files)
+        {
+            Task adding = station.Add(list, files);
+            string text = await Answer(model, title, yes);
+            await adding;
+            return text;
+        }
+
+        // The very same file: asked about, and left out on Skip. Nothing changed, so nothing is to be saved.
+        Assert.Contains("one.mp3: the same file as \u201cMidnight Road\u201d by The Examples", await Asked(songs, "1 song is already in this station", yes: false, one));
+        Assert.Equal((1, false), (songs.Rows.Count, station.HasUnsavedChanges));
+        // The same song in another format, its tags written another way: found by title, artist and length. Added on a yes.
+        string flac = Samples.Sound(Music, "again.flac", "midnight  ROAD!", "the examples");
+        Assert.Contains("again.flac: the same title, artist and length as \u201cMidnight Road\u201d by The Examples", await Asked(songs, "1 song is already", yes: true, flac));
+        Assert.Equal((2, true), (songs.Rows.Count, station.HasUnsavedChanges));
+        // Another version, clearly longer: another song.
+        await station.Add(songs, [Samples.Sound(Music, "long.mp3", "Midnight Road", "The Examples", seconds: 9)]);
+        Assert.Equal(3, songs.Rows.Count);
+        Assert.False(model.Dialog.IsOpen);
+        // Several at once: the new one goes in, and the question is one for all the others, the new one's second time included.
+        string fresh = Samples.Sound(Music, "fresh.mp3", "Fresh", "B");
+        string both = await Asked(songs, "2 songs are already in this station", yes: false, fresh, one, fresh);
+        Assert.Contains("one.mp3: the same file", both);
+        Assert.Contains("fresh.mp3: the same file as \u201cFresh\u201d by B", both);
+        Assert.Contains("The others are in the station.", both);
+        Assert.Equal(["Midnight Road", "midnight  ROAD!", "Midnight Road", "Fresh"], songs.Rows.Select(r => r.Title));
+
+        // Jingles have no title: the same file, or the same name and length.
+        string sting = Samples.Sound(Music, "Sting.mp3", "", "");
+        await station.Add(jingles, [sting]);
+        string other = Samples.Sound(Path.Combine(Music, "other"), "sting.wav", "", "");
+        Assert.Contains("sting.wav: the same name and length as jingle-sting", await Asked(jingles, "1 jingle is already", yes: false, other));
+        await station.Add(jingles, [Samples.Sound(Path.Combine(Music, "long"), "sting.mp3", "", "", seconds: 8)]);
+        Assert.Equal(2, jingles.Rows.Count);
+        // A jingle may well be a song's file: each list is looked at on its own.
+        await station.Add(jingles, [one]);
+        Assert.Equal(3, jingles.Rows.Count);
+    }
+
+    [FfmpegFact]
+    public async Task The_table_of_songs_is_sorted_and_searched_without_changing_the_station()
+    {
+        MainViewModel model = await Start();
+        StationEditor station = await Create(model, "Sorted FM");
+        await station.UsePicture(Samples.Picture(Music, "cover.png", 600, 600, SKColors.Navy, SKColors.Gold));
+        SoundList songs = station.Lists[0];
+        await station.Add(songs,
+        [
+            Samples.Sound(Music, "a.mp3", "Zebra", "alpha", seconds: 2), Samples.Sound(Music, "b.mp3", "\u00e9clair", "Charlie", seconds: 4),
+            Samples.Sound(Music, "c.mp3", "apple", "Bravo", seconds: 3), Samples.Sound(Music, "d.mp3", "Mango", "", seconds: 5)
+        ]);
+        Assert.True(station.Save());
+        string Shown() => string.Join(", ", songs.View.Select(r => r.Title));
+        string added = "Zebra, \u00e9clair, apple, Mango";
+        Assert.Equal((added, "4 songs", SortDirection.None), (Shown(), songs.CountText, songs.SortOne));
+        Assert.Same(songs.Rows, songs.View);
+
+        // A heading: A to Z without regard to capitals and accents, then Z to A, then as added.
+        songs.SortCommand.Execute(SoundColumn.One);
+        Assert.Equal(("apple, \u00e9clair, Mango, Zebra", SortDirection.Up), (Shown(), songs.SortOne));
+        songs.SortCommand.Execute(SoundColumn.One);
+        Assert.Equal(("Zebra, Mango, \u00e9clair, apple", SortDirection.Down), (Shown(), songs.SortOne));
+        songs.SortCommand.Execute(SoundColumn.One);
+        Assert.Equal((added, SortDirection.None), (Shown(), songs.SortOne));
+        // By artist: a song without one comes last either way.
+        songs.SortCommand.Execute(SoundColumn.Two);
+        Assert.Equal(("Zebra, apple, \u00e9clair, Mango", SortDirection.Up, SortDirection.None), (Shown(), songs.SortTwo, songs.SortOne));
+        songs.SortCommand.Execute(SoundColumn.Two);
+        Assert.Equal("\u00e9clair, apple, Zebra, Mango", Shown());
+        // By length: shortest first, then longest first. Another heading starts from rising again.
+        songs.SortCommand.Execute(SoundColumn.Length);
+        Assert.Equal(("Zebra, apple, \u00e9clair, Mango", SortDirection.Up, SortDirection.None), (Shown(), songs.SortLength, songs.SortTwo));
+        songs.SortCommand.Execute(SoundColumn.Length);
+        Assert.Equal(("Mango, \u00e9clair, apple, Zebra", SortDirection.Down), (Shown(), songs.SortLength));
+
+        // Searching: titles and artists alike, every word, capitals and accents aside. The order asked for stays.
+        songs.Search = "ECLAIR";
+        Assert.Equal(("\u00e9clair", "1 of 4", true, false), (Shown(), songs.CountText, songs.IsSearching, songs.NothingFound));
+        songs.Search = " bra ";
+        Assert.Equal(("apple, Zebra", "2 of 4"), (Shown(), songs.CountText));
+        songs.Search = "bra app";
+        Assert.Equal("apple", Shown());
+        songs.Search = "polka";
+        Assert.Equal((0, "0 of 4", true, "No songs match \u201cpolka\u201d."), (songs.View.Count(), songs.CountText, songs.NothingFound, songs.NothingFoundText));
+        songs.ClearSearchCommand.Execute(null);
+        Assert.Equal(("", 4, false), (songs.Search, songs.View.Count(), songs.NothingFound));
+
+        // None of this is a change to the station: its file keeps the order the songs were added in.
+        Assert.False(station.HasUnsavedChanges);
+        Assert.Equal(added, string.Join(", ", station.Project.Entries("tracks").Select(t => (string?)t["title"])));
+
+        // A title that is typed does not make its row jump; the next sort puts it in its place.
+        songs.SortCommand.Execute(SoundColumn.One);
+        songs.SortCommand.Execute(SoundColumn.One);
+        songs.SortCommand.Execute(SoundColumn.One);
+        songs.SortCommand.Execute(SoundColumn.One);
+        Assert.Equal("apple, \u00e9clair, Mango, Zebra", Shown());
+        songs.Rows[0].Title = "Banjo";
+        Assert.Equal("apple, \u00e9clair, Mango, Banjo", Shown());
+        // A song that is added or removed takes or leaves its place in the order, and in the search.
+        await station.Add(songs, [Samples.Sound(Music, "e.mp3", "Cello", "Delta", seconds: 6)]);
+        Assert.Equal(("apple, Banjo, Cello, \u00e9clair, Mango", "5 songs"), (Shown(), songs.CountText));
+        songs.Search = "an";
+        Assert.Equal("Banjo, Mango", Shown());
+        songs.Rows[0].RemoveCommand.Execute(null);
+        Assert.Equal(("Mango", "1 of 4"), (Shown(), songs.CountText));
+        // What needs a look is not left hidden behind a search: Mango has no artist.
+        songs.Search = "cello";
+        Assert.Equal(station.Songs, station.Next!.Section);
+        station.GoToNextCommand.Execute(null);
+        Assert.Equal(("", station.Songs), (songs.Search, station.Current));
+        Assert.Contains("Mango", Shown());
+
+        // Other lists sort by their file and their host.
+        SoundList clips = station.Lists.Single(l => l.Key == "segments");
+        Assert.Equal(("File", "Host", true, "Search files and hosts", "0 host clips"), (clips.ColumnOne, clips.ColumnTwo, clips.HasColumnTwo, clips.SearchHint, clips.CountText));
+        await station.Add(clips, [Samples.Sound(Music, "morning.mp3", "", ""), Samples.Sound(Music, "evening.mp3", "", "", seconds: 3)]);
+        clips.Rows[0].HostName = "Rita";
+        clips.SortCommand.Execute(SoundColumn.One);
+        Assert.Equal(["clip-evening", "clip-morning"], clips.View.Select(r => r.Name));
+        clips.Search = "rita";
+        Assert.Equal(("clip-morning", "1 of 2"), (clips.View.Single().Name, clips.CountText));
+        clips.Search = "";
+        clips.Rows[1].RemoveCommand.Execute(null);
+        Assert.Equal("1 host clip", clips.CountText);
+        Assert.False(station.Lists.Single(l => l.Key == "idents").HasColumnTwo);
     }
 
     [FfmpegFact]
@@ -375,7 +520,7 @@ public sealed class MakerTests : IDisposable
         for (int i = 0; i < 300 && station.Problems.Count > 0; i++) await Task.Delay(10);
         Assert.Empty(station.Problems);
         Assert.True(station.IsReady && station.HasUnsavedChanges);
-        Assert.Equal("Not saved", station.SaveText);
+        Assert.Equal((SaveState.Unsaved, "Not saved", (string?)null), (station.SaveState, station.SaveText, station.SaveProblem));
         Assert.DoesNotContain("Pop", File.ReadAllText(file));
         Assert.False(File.Exists(Path.Combine(folder, "logo.png")));
         string song = station.Project.FullPath(station.Lists[0].Rows[0].File);
@@ -407,7 +552,7 @@ public sealed class MakerTests : IDisposable
         await station.Add(station.Lists[0], [Samples.Sound(Music, "a.mp3", "A", "A")]);
         Assert.True(station.SaveChangesCommand.CanExecute(null));
         await station.SaveChangesCommand.ExecuteAsync(null);
-        Assert.Equal((false, "Saved"), (station.HasUnsavedChanges, station.SaveText));
+        Assert.Equal((false, "Saved", SaveState.Saved), (station.HasUnsavedChanges, station.SaveText, station.SaveState));
         Assert.Contains("Rock", File.ReadAllText(file));
         Assert.True(File.Exists(song) && File.Exists(Path.Combine(folder, "logo.png")));
         station.Genre = "Jazz";
@@ -429,7 +574,7 @@ public sealed class MakerTests : IDisposable
         Assert.Equal((true, false, false), (AppSettings.Load(Path.Combine(_root, "app.json")).AutoSave, station.ShowsSave, station.HasUnsavedChanges));
         Assert.Contains("Soul", File.ReadAllText(file));
         station.Genre = "Funk";
-        Assert.Equal("Saving", station.SaveText);
+        Assert.Equal((SaveState.Saving, "Saving"), (station.SaveState, station.SaveText));
         for (int i = 0; i < 300 && station.HasUnsavedChanges; i++) await Task.Delay(10);
         Assert.Contains("Funk", File.ReadAllText(file));
         station.Genre = "Disco";
@@ -536,7 +681,7 @@ public sealed class MakerTests : IDisposable
             int before = _platform.Plays;
             Assert.True(row.SeekCommand.CanExecute(place));
             row.SeekCommand.Execute(place);
-            for (int i = 0; i < 300 && _platform.Plays == before; i++) await Task.Delay(10);
+            for (int i = 0; i < 300 && (_platform.Plays == before || !row.IsPlaying); i++) await Task.Delay(10);
             Assert.Equal((before + 1, place, true), (_platform.Plays, _platform.From, row.IsPlaying));
         }
         int played = _platform.Plays;
@@ -666,8 +811,8 @@ public sealed class MakerTests : IDisposable
     {
         MainViewModel model = await Start();
         StationEditor station = await Create(model, "Place FM");
-        station.ScaleX = 2;         // nothing to place yet
-        Assert.Equal((1, false), (station.ScaleX, station.IsPlaced));
+        station.LogoPlace.ScaleX = 2;         // nothing to place yet
+        Assert.Equal((1, false), (station.LogoPlace.ScaleX, station.LogoPlace.IsPlaced));
         Directory.CreateDirectory(Music);
         string file = Path.Combine(Music, "quarters.png");
         using (SKBitmap picture = Quarters()) File.WriteAllBytes(file, LogoMaker.Png(picture));
@@ -675,45 +820,45 @@ public sealed class MakerTests : IDisposable
         byte[] Logo() { Assert.True(station.Save()); return File.ReadAllBytes(Path.Combine(station.Folder, (string)station.Project.Json["logo"]!)); }
         SKColor At(int x, int y) { using SKBitmap logo = SKBitmap.Decode(Logo()); return logo.GetPixel(x, y); }
         byte[] centred = Logo();
-        Assert.Equal(("Size", true, false), (station.ScaleText, station.SameScale, station.IsPlaced));
+        Assert.Equal(("Size", true, false), (station.LogoPlace.ScaleText, station.LogoPlace.SameScale, station.LogoPlace.IsPlaced));
 
         // Width and height go together until they are let go of each other.
-        station.ScaleX = 0.5;
-        Assert.Equal((0.5, 0.5, true), (station.ScaleX, station.ScaleY, station.IsPlaced));
-        station.SameScale = false;
-        station.ScaleY = 1;
-        Assert.Equal((0.5, 1, "Width"), (station.ScaleX, station.ScaleY, station.ScaleText));
+        station.LogoPlace.ScaleX = 0.5;
+        Assert.Equal((0.5, 0.5, true), (station.LogoPlace.ScaleX, station.LogoPlace.ScaleY, station.LogoPlace.IsPlaced));
+        station.LogoPlace.SameScale = false;
+        station.LogoPlace.ScaleY = 1;
+        Assert.Equal((0.5, 1, "Width"), (station.LogoPlace.ScaleX, station.LogoPlace.ScaleY, station.LogoPlace.ScaleText));
         Assert.Equal((SKColors.Red, SKColors.Blue), (At(200, 10), At(200, 500)));
-        station.SameScale = true;
-        Assert.Equal((0.5, 0.5), (station.ScaleX, station.ScaleY));
+        station.LogoPlace.SameScale = true;
+        Assert.Equal((0.5, 0.5), (station.LogoPlace.ScaleX, station.LogoPlace.ScaleY));
 
-        station.ResetPlaceCommand.Execute(null);
-        Assert.Equal((1, 1, false), (station.ScaleX, station.ScaleY, station.IsPlaced));
+        station.LogoPlace.ResetCommand.Execute(null);
+        Assert.Equal((1, 1, false), (station.LogoPlace.ScaleX, station.LogoPlace.ScaleY, station.LogoPlace.IsPlaced));
         Assert.Equal(centred, Logo());
-        station.FlipX = true;
+        station.LogoPlace.FlipX = true;
         Assert.Equal(SKColors.Lime, At(128, 128));
-        station.FlipX = false;
-        station.TurnRightCommand.Execute(null);
-        Assert.Equal((90, SKColors.Blue), (station.Angle, At(128, 128)));
-        station.TurnLeftCommand.Execute(null);
-        station.TurnLeftCommand.Execute(null);
-        Assert.Equal((-90, SKColors.Lime), (station.Angle, At(128, 128)));
+        station.LogoPlace.FlipX = false;
+        station.LogoPlace.TurnRightCommand.Execute(null);
+        Assert.Equal((90, SKColors.Blue), (station.LogoPlace.Angle, At(128, 128)));
+        station.LogoPlace.TurnLeftCommand.Execute(null);
+        station.LogoPlace.TurnLeftCommand.Execute(null);
+        Assert.Equal((-90, SKColors.Lime), (station.LogoPlace.Angle, At(128, 128)));
         // The slider turns by single degrees, and the buttons go on from wherever it is, round and round.
-        station.Angle = 100.4;
-        Assert.Equal(100, station.Angle);
-        station.TurnRightCommand.Execute(null);
-        Assert.Equal(-170, station.Angle);
-        station.TurnLeftCommand.Execute(null);
-        station.TurnLeftCommand.Execute(null);
-        Assert.Equal(10, station.Angle);
-        station.Angle = 500;
-        Assert.Equal(180, station.Angle);
-        station.ResetPlaceCommand.Execute(null);
-        station.OffsetX = 1;
-        station.Backdrop = 2;
+        station.LogoPlace.Angle = 100.4;
+        Assert.Equal(100, station.LogoPlace.Angle);
+        station.LogoPlace.TurnRightCommand.Execute(null);
+        Assert.Equal(-170, station.LogoPlace.Angle);
+        station.LogoPlace.TurnLeftCommand.Execute(null);
+        station.LogoPlace.TurnLeftCommand.Execute(null);
+        Assert.Equal(10, station.LogoPlace.Angle);
+        station.LogoPlace.Angle = 500;
+        Assert.Equal(180, station.LogoPlace.Angle);
+        station.LogoPlace.ResetCommand.Execute(null);
+        station.LogoPlace.OffsetX = 1;
+        station.LogoPlace.Backdrop = 2;
         Assert.Equal((SKColors.White, SKColors.Red), (At(128, 128), At(384, 128)));
-        station.ResetPlaceCommand.Execute(null);
-        Assert.Equal((0, 0), (station.OffsetX, station.Backdrop));
+        station.LogoPlace.ResetCommand.Execute(null);
+        Assert.Equal((0, 0), (station.LogoPlace.OffsetX, station.LogoPlace.Backdrop));
 
         // A station that is opened again starts from its logo as it is, and the picture it came with is not written over.
         string folder = station.Folder, first = (string)station.Project.Json["logo"]!;
@@ -721,8 +866,8 @@ public sealed class MakerTests : IDisposable
         model.Maker.CloseStation();
         await model.Maker.OpenStation(folder);
         station = model.Maker.Station!;
-        Assert.False(station.IsPlaced);
-        station.FlipY = true;
+        Assert.False(station.LogoPlace.IsPlaced);
+        station.LogoPlace.FlipY = true;
         Assert.Equal(SKColors.Blue, At(128, 128));
         Assert.NotEqual(first, (string)station.Project.Json["logo"]!);
         Assert.Equal(centred, File.ReadAllBytes(Path.Combine(folder, first)));
@@ -741,11 +886,26 @@ public sealed class MakerTests : IDisposable
 
         // As it is: the wheel shows the logo, and nothing is made white on black unless that is asked for.
         Assert.Equal(("Change picture", "Made from the logo.", false, false), (station.LogoButtonText, station.IconSourceText, station.HasOwnIcon, station.IconMono));
-        Assert.NotNull(station.Icon);
+        Assert.NotNull(json["logoSmall"]);      // that it shows is seen in the tests of the window: a picture is only drawn while the app runs
         Assert.Null(json["logoMono"]);
         byte[] small = File_("logoSmall");
         using (SKBitmap decoded = SKBitmap.Decode(small)) Assert.Equal((128, true, true), (decoded.Width, decoded.GetPixel(64, 64).Red > 200, decoded.GetPixel(5, 64).Blue > 100));
         Assert.True(station.IsReady || station.Problems.All(p => !p.Contains("icon")), string.Join("\n", station.Problems));
+
+        // The wheel's picture is placed on its own, on top of the logo, which stays where it is.
+        byte[] logo = File_("logo");
+        station.IconPlace.ScaleX = 0.5;
+        Assert.Equal((true, false, 0.5), (station.IconPlace.IsPlaced, station.LogoPlace.IsPlaced, station.IconPlace.ScaleY));
+        using (SKBitmap decoded = SKBitmap.Decode(File_("logoSmall"))) Assert.Equal((128, true), (decoded.Width, decoded.GetPixel(64, 64).Red > 200));
+        Assert.NotEqual(small, File_("logoSmall"));
+        Assert.Equal(logo, File_("logo"));
+        // The logo moves, and the wheel follows with its own placement kept.
+        station.LogoPlace.FlipX = true;
+        Assert.True(station.IconPlace.IsPlaced);
+        station.LogoPlace.ResetCommand.Execute(null);
+        station.IconPlace.ResetCommand.Execute(null);
+        Assert.Equal(small, File_("logoSmall"));
+        Assert.Equal(logo, File_("logo"));
 
         // White on black, like the game's own.
         station.IconMono = true;
@@ -765,7 +925,11 @@ public sealed class MakerTests : IDisposable
         Assert.Equal(("Made from another picture.", true), (station.IconSourceText, station.HasOwnIcon));
         byte[] own = File_("logoSmall");
         Assert.NotEqual(small, own);
-        station.ScaleX = 1.5;
+        station.LogoPlace.ScaleX = 1.5;
+        Assert.Equal(own, File_("logoSmall"));
+        station.IconPlace.OffsetX = 0.5;
+        Assert.NotEqual(own, File_("logoSmall"));
+        station.IconPlace.ResetCommand.Execute(null);
         Assert.Equal(own, File_("logoSmall"));
         _platform.Files.Clear();
         _platform.Files.Add(Samples.Picture(Music, "other.png", 600, 600, SKColors.DarkGreen, SKColors.Gold));

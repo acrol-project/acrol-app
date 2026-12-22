@@ -1,3 +1,5 @@
+using Acrol.App.Design;
+using System.Text;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -25,6 +27,8 @@ public sealed partial class SoundList(string key, string prefix, string title, s
     public string AddText => addText;
     public string Help => help;
     public string Header => $"{title} ({Rows.Count})";
+
+    /// <summary>Every sound, in the order of the station's file. What the table shows of them is <see cref="View"/>.</summary>
     public ObservableCollection<SoundRow> Rows { get; } = [];
 
     [ObservableProperty] private bool _isShown;
@@ -36,14 +40,131 @@ public sealed partial class SoundList(string key, string prefix, string title, s
     /// <summary>What the two wide columns of its table hold.</summary>
     public string ColumnOne => key == "tracks" ? "Title" : "File";
     public string ColumnTwo => key switch { "tracks" => "Artist", "segments" => "Host", _ => "" };
+    public bool HasColumnTwo => ColumnTwo.Length > 0;
+
+    // The table: searched and sorted for the eye only. The station's file keeps its order, and the game plays in its own.
+
+    private IEnumerable<SoundRow>? _view;
+    private int _found;
+
+    /// <summary>The rows to show: those that match the search, in the order asked for.</summary>
+    public IEnumerable<SoundRow> View => _view ?? Rows;
+
+    /// <summary>What is typed into the search box. Every word of it must be in the title, the artist, the host or the file's name.</summary>
+    [ObservableProperty] private string _search = "";
+
+    partial void OnSearchChanged(string value)
+    {
+        Arranged();
+        Refresh();
+    }
+
+    /// <summary>Another one each time the search or the order changes: the table then starts at its top again.</summary>
+    public object Arrangement { get; private set; } = new();
+
+    private void Arranged()
+    {
+        Arrangement = new object();
+        OnPropertyChanged(nameof(Arrangement));
+    }
+
+    public string SearchHint => key switch { "tracks" => "Search titles and artists", "segments" => "Search files and hosts", _ => "Search files" };
+    public bool IsSearching => Search.Trim().Length > 0;
+    public bool NothingFound => IsSearching && Rows.Count > 0 && _found == 0;
+    public string NothingFoundText => $"No {Noun(2)} match \u201c{Search.Trim()}\u201d.";
+
+    /// <summary>"240 songs", or "3 of 240" while searching.</summary>
+    public string CountText => IsSearching ? $"{_found} of {Rows.Count}" : $"{Rows.Count} {Noun(Rows.Count)}";
+
+    /// <summary>What its sounds are called in a sentence: "song" for one, "songs" for more.</summary>
+    public string Noun(int count) => count == 1 ? title.ToLowerInvariant().TrimEnd('s') : title.ToLowerInvariant();
+
+    public SoundColumn SortBy { get; private set; }
+    public bool Descending { get; private set; }
+    public SortDirection SortOne => Direction(SoundColumn.One);
+    public SortDirection SortTwo => Direction(SoundColumn.Two);
+    public SortDirection SortLength => Direction(SoundColumn.Length);
+
+    private SortDirection Direction(SoundColumn column) => SortBy != column ? SortDirection.None : Descending ? SortDirection.Down : SortDirection.Up;
+
+    /// <summary>A click on a heading: A to Z, then Z to A, then the order the sounds were added in.</summary>
+    [RelayCommand]
+    private void Sort(SoundColumn column)
+    {
+        (SortBy, Descending) = SortBy != column ? (column, false) : !Descending ? (column, true) : (SoundColumn.None, false);
+        OnPropertyChanged(nameof(SortOne));
+        OnPropertyChanged(nameof(SortTwo));
+        OnPropertyChanged(nameof(SortLength));
+        Arranged();
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void ClearSearch() => Search = "";
+
+    private static readonly StringComparer Alphabet = StringComparer.Create(CultureInfo.InvariantCulture, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace);
+
+    /// <summary>
+    /// Makes <see cref="View"/> again. Called when the search, the order or the number of sounds changes, and not while a title is
+    /// being typed: a row does not jump away under the cursor.
+    /// </summary>
+    public void Refresh()
+    {
+        string[] words = Fold(Search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0 && SortBy == SoundColumn.None) (_view, _found) = (null, Rows.Count);
+        else
+        {
+            IEnumerable<SoundRow> rows = words.Length == 0 ? Rows : Rows.Where(r => r.Matches(words));
+            List<SoundRow> shown = (SortBy switch
+            {
+                SoundColumn.One => Sorted(rows, r => r.IsSong ? r.Title : r.Name),
+                SoundColumn.Two => Sorted(rows, r => r.IsSong ? r.Artist : r.HostName),
+                SoundColumn.Length => Sorted(rows, r => r.Played),
+                _ => rows
+            }).ToList();
+            (_view, _found) = (shown, shown.Count);
+        }
+        OnPropertyChanged(nameof(View));
+        OnPropertyChanged(nameof(IsSearching));
+        OnPropertyChanged(nameof(NothingFound));
+        OnPropertyChanged(nameof(NothingFoundText));
+        OnPropertyChanged(nameof(CountText));
+    }
+
+    /// <summary>In order by a text, without regard to capitals or accents. Rows that have none come last either way.</summary>
+    private IEnumerable<SoundRow> Sorted(IEnumerable<SoundRow> rows, Func<SoundRow, string> text)
+    {
+        ILookup<bool, SoundRow> has = rows.ToLookup(r => text(r).Trim().Length > 0);
+        return (Descending ? has[true].OrderByDescending(r => text(r).Trim(), Alphabet) : has[true].OrderBy(r => text(r).Trim(), Alphabet)).Concat(has[false]);
+    }
+
+    /// <summary>In order by length. Sounds whose length is not known come last either way.</summary>
+    private IEnumerable<SoundRow> Sorted(IEnumerable<SoundRow> rows, Func<SoundRow, TimeSpan> length)
+    {
+        ILookup<bool, SoundRow> has = rows.ToLookup(r => length(r) != default);
+        return (Descending ? has[true].OrderByDescending(length) : has[true].OrderBy(length)).Concat(has[false]);
+    }
+
+    /// <summary>A text as it is compared when searching: small letters without their accents.</summary>
+    internal static string Fold(string text)
+    {
+        var folded = new StringBuilder(text.Length);
+        foreach (char c in text.Normalize(NormalizationForm.FormD))
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) folded.Append(char.ToLowerInvariant(c));
+        return folded.ToString();
+    }
 
     public void CountChanged()
     {
         OnPropertyChanged(nameof(Header));
         OnPropertyChanged(nameof(HasRows));
         OnPropertyChanged(nameof(IsEmpty));
+        Refresh();
     }
 }
+
+/// <summary>The columns a table of sounds can be sorted by: its first wide one, its second, and the length.</summary>
+public enum SoundColumn { None, One, Two, Length }
 
 /// <summary>A song, a host clip, a jingle or an advert. Writes straight into its entry in station.json.</summary>
 public sealed partial class SoundRow : ObservableObject
@@ -68,6 +189,13 @@ public sealed partial class SoundRow : ObservableObject
     /// <summary>The file inside the station's folder.</summary>
     public string File => (string?)Json["file"] ?? "";
     public string Name => Path.GetFileNameWithoutExtension(File);
+
+    /// <summary>Whether every one of these words, as <see cref="SoundList.Fold"/> makes them, is in what the row says.</summary>
+    internal bool Matches(IReadOnlyList<string> words)
+    {
+        string all = SoundList.Fold(IsSong ? $"{Title} {Artist} {Name}" : $"{Name} {HostName}");
+        return words.All(all.Contains);
+    }
 
     /// <summary>What to call it in a message: a song by its title, anything else by its file.</summary>
     public string Label => IsSong && Title.Length > 0 ? Title : Name;
@@ -184,10 +312,14 @@ public sealed partial class SoundRow : ObservableObject
     /// <summary>The part is open and has the sound to show.</summary>
     public bool IsTrimShown => _isTrimming && Shape != null;
 
+    /// <summary>This row while its start, end and fades are open, for the panel that is made only then.</summary>
+    public SoundRow? Trimmed => _isTrimming ? this : null;
+
     internal void SetTrimming(bool value)
     {
         _isTrimming = value;
         OnPropertyChanged(nameof(IsTrimming));
+        OnPropertyChanged(nameof(Trimmed));
         OnPropertyChanged(nameof(IsTrimShown));
     }
 

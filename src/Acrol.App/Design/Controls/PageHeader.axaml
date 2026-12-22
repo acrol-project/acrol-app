@@ -11,8 +11,9 @@
             <Button Classes="subtle" Content="{TemplateBinding Trail}" Command="{TemplateBinding BackCommand}" Foreground="{DynamicResource Text.Muted}" FontSize="{DynamicResource Font.Title}" Padding="4,0" />
             <PathIcon Width="{DynamicResource Size.Icon}" Height="{DynamicResource Size.Icon}" Data="{DynamicResource Icon.ChevronRight}" Foreground="{DynamicResource Text.Muted}" Margin="4,0,8,0" />
           </StackPanel>
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <TextBlock Name="PART_Title" Text="{TemplateBinding Title}" FontSize="{DynamicResource Font.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <ContentPresenter Content="{TemplateBinding Aside}" VerticalAlignment="Center" />
             <TextBlock Text="{TemplateBinding Note}" FontSize="{DynamicResource Font.Caption}" Foreground="{DynamicResource Text.Muted}" VerticalAlignment="Center" Margin="0,4,0,0" />
           </StackPanel>
           <ContentPresenter Grid.Column="3" Content="{TemplateBinding Content}" VerticalAlignment="Center" Margin="12,0,0,0" />

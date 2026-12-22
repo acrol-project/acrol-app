@@ -1,5 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="using:Acrol.App.Design"
              x:Class="Acrol.App.Views.GalleryView">
+  <UserControl.Resources>
+    <x:String x:Key="Columns.Sample">32,3*,2*,72,116,32</x:String>
+  </UserControl.Resources>
   <!-- The living reference of the design system: what docs/design-system.md describes, drawn. -->
   <StackPanel Margin="24" Spacing="24">
     <TextBlock Classes="display" Text="ACROL design system" />
@@ -117,7 +120,10 @@
                 <Button Classes="primary" d:Ui.Icon="{DynamicResource Icon.Add}" Content="New station" />
               </StackPanel>
             </d:PageHeader>
-            <d:PageHeader Trail="Stations" Title="Night Drive FM" Note="Saved">
+            <d:PageHeader Trail="Stations" Title="Night Drive FM">
+              <d:PageHeader.Aside>
+                <d:SaveMark State="Saved" Hint="Saved" />
+              </d:PageHeader.Aside>
               <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.More}" d:Ui.Hint="More" />
             </d:PageHeader>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
@@ -166,6 +172,14 @@
 
         <Border Classes="card">
           <StackPanel Spacing="12">
+            <TextBlock Classes="heading" Text="Saved or not" />
+            <!-- SaveMark: a floppy disk whose shape and colour say where a change stands. -->
+            <WrapPanel ItemSpacing="12" LineSpacing="8">
+              <StackPanel Orientation="Horizontal" Spacing="4"><d:SaveMark State="Saved" Hint="Saved" /><TextBlock Classes="muted" Text="Saved" VerticalAlignment="Center" /></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="4"><d:SaveMark State="Unsaved" Hint="Not saved" /><TextBlock Classes="muted" Text="Not saved" VerticalAlignment="Center" /></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="4"><d:SaveMark State="Saving" Hint="Saving" /><TextBlock Classes="muted" Text="Saving" VerticalAlignment="Center" /></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="4"><d:SaveMark State="Failed" Hint="Not saved: the folder is gone" /><TextBlock Classes="muted" Text="Could not save" VerticalAlignment="Center" /></StackPanel>
+            </WrapPanel>
             <TextBlock Classes="heading" Text="A sound along its length" />
             <!-- Timeline: two handles for where it starts and ends, slopes for its fades, a line where it plays. -->
             <d:Timeline Peaks="{x:Static d:Timeline.Sample}" Length="200" Start="12" End="176" FadeIn="10" FadeOut="24" Position="70" ViewStart="0" ViewEnd="200" />
@@ -194,12 +208,21 @@
                 <Button Grid.Column="3" Classes="icon" d:Ui.Icon="{DynamicResource Icon.More}" d:Ui.Hint="More" />
               </Grid>
             </Button>
+            <!-- A table: its headings and its rows take their columns from one resource, and a heading sorts. -->
+            <Border Classes="row" Padding="0,4">
+              <Grid d:Ui.Columns="{StaticResource Columns.Sample}" ColumnSpacing="8">
+                <d:SortHeader Grid.Column="1" Text="Title" Direction="Up" />
+                <d:SortHeader Grid.Column="2" Text="Artist" />
+                <d:SortHeader Grid.Column="3" Text="Length" Direction="Down" UpText="shortest first" DownText="longest first" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="4" Classes="heading" Text="Volume" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
             <Border Classes="row">
-              <Grid ColumnDefinitions="Auto,*,*,Auto,116,Auto" ColumnSpacing="8">
+              <Grid d:Ui.Columns="{StaticResource Columns.Sample}" ColumnSpacing="8">
                 <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Play}" d:Ui.Hint="Listen" />
                 <TextBox Grid.Column="1" Classes="inline" Text="Midnight Road" />
                 <TextBox Grid.Column="2" Classes="inline" Text="The Examples" />
-                <TextBlock Grid.Column="3" Classes="muted num" Text="3:41" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Classes="muted num" Text="3:41" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
                 <Border Grid.Column="4" Classes="stepper">
                   <Grid ColumnDefinitions="28,*,28">
                     <Button Classes="icon small" d:Ui.Icon="{DynamicResource Icon.Subtract}" d:Ui.Hint="Quieter" />

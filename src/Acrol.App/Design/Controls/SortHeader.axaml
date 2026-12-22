@@ -1,0 +1,39 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="using:Acrol.App.Design">
+  <!-- SortHeader: the heading of a column that the table can be sorted by. An arrow up for A to Z or rising, down for the reverse,
+       none while the table is in its own order. -->
+  <ControlTheme x:Key="{x:Type d:SortHeader}" TargetType="d:SortHeader">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Muted}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="MinHeight" Value="{DynamicResource Size.ControlSmall}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+          <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <TextBlock Text="{TemplateBinding Text}" FontSize="{DynamicResource Font.Caption}" FontWeight="SemiBold" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" />
+            <PathIcon Name="PART_Arrow" Width="12" Height="12" Data="{DynamicResource Icon.SortUp}" Foreground="{TemplateBinding Foreground}" IsVisible="False" />
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Neutral.Back}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+    </Style>
+    <Style Selector="^:pressed">
+      <Setter Property="Background" Value="{DynamicResource Surface.CardPressed}" />
+    </Style>
+    <Style Selector="^:up, ^:down">
+      <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+    </Style>
+    <Style Selector="^:up /template/ PathIcon#PART_Arrow, ^:down /template/ PathIcon#PART_Arrow">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^:down /template/ PathIcon#PART_Arrow">
+      <Setter Property="Data" Value="{DynamicResource Icon.SortDown}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

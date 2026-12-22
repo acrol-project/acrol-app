@@ -74,8 +74,42 @@ public sealed class PageHeader : ContentControl
     public string? Trail { get => GetValue(TrailProperty); set => SetValue(TrailProperty, value); }
     public ICommand? BackCommand { get => GetValue(BackCommandProperty); set => SetValue(BackCommandProperty, value); }
 
-    /// <summary>A quiet word next to the title, such as "Saved".</summary>
+    /// <summary>A quiet word next to the title, for what a mark cannot say: why something was not saved.</summary>
     public string? Note { get => GetValue(NoteProperty); set => SetValue(NoteProperty, value); }
+
+    public static readonly StyledProperty<object?> AsideProperty = AvaloniaProperty.Register<PageHeader, object?>(nameof(Aside));
+
+    /// <summary>A small mark right after the title, such as a <see cref="SaveMark"/>.</summary>
+    public object? Aside { get => GetValue(AsideProperty); set => SetValue(AsideProperty, value); }
+}
+
+/// <summary>
+/// Whether what is on the screen is saved, as a floppy disk: plain and green when saved, with a pen and amber when not, with arrows
+/// while it is being saved, red when it could not be. Its <see cref="Hint"/> says it in words, on hover and to screen readers.
+/// </summary>
+public sealed class SaveMark : TemplatedControl
+{
+    public static readonly StyledProperty<SaveState> StateProperty = AvaloniaProperty.Register<SaveMark, SaveState>(nameof(State));
+    public static readonly StyledProperty<string?> HintProperty = AvaloniaProperty.Register<SaveMark, string?>(nameof(Hint));
+
+    public SaveMark() => Show();
+
+    public SaveState State { get => GetValue(StateProperty); set => SetValue(StateProperty, value); }
+    public string? Hint { get => GetValue(HintProperty); set => SetValue(HintProperty, value); }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == StateProperty || change.Property == HintProperty) Show();
+    }
+
+    private void Show()
+    {
+        foreach (SaveState state in Enum.GetValues<SaveState>()) PseudoClasses.Set(":" + state.ToString().ToLowerInvariant(), state == State);
+        string? hint = string.IsNullOrEmpty(Hint) ? null : Hint;
+        ToolTip.SetTip(this, hint);
+        Avalonia.Automation.AutomationProperties.SetName(this, hint);
+    }
 }
 
 /// <summary>Something to fill in (its content), with its name above and a hint or what is wrong below.</summary>
@@ -118,6 +152,54 @@ public sealed class Field : ContentControl
         if (Content is not Control control || Label == null) return;
         Avalonia.Automation.AutomationProperties.SetName(control, IsRequired ? Label + ", required" : Label);
         if (Help != null) Avalonia.Automation.AutomationProperties.SetHelpText(control, Help);
+    }
+}
+
+/// <summary>
+/// The heading of a column that a table can be put in order by. A click runs its command; the table says back in
+/// <see cref="Direction"/> which way it is sorted, and the heading shows an arrow.
+/// </summary>
+public sealed class SortHeader : Button
+{
+    public static readonly StyledProperty<string?> TextProperty = AvaloniaProperty.Register<SortHeader, string?>(nameof(Text));
+    public static readonly StyledProperty<SortDirection> DirectionProperty = AvaloniaProperty.Register<SortHeader, SortDirection>(nameof(Direction));
+    public static readonly StyledProperty<string> UpTextProperty = AvaloniaProperty.Register<SortHeader, string>(nameof(UpText), "A to Z");
+    public static readonly StyledProperty<string> DownTextProperty = AvaloniaProperty.Register<SortHeader, string>(nameof(DownText), "Z to A");
+
+    public SortHeader() => Show();
+
+    protected override Type StyleKeyOverride => typeof(SortHeader);
+
+    public string? Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value); }
+    public SortDirection Direction { get => GetValue(DirectionProperty); set => SetValue(DirectionProperty, value); }
+
+    /// <summary>What rising and falling mean for this column, in words: "A to Z", "shortest first".</summary>
+    public string UpText { get => GetValue(UpTextProperty); set => SetValue(UpTextProperty, value); }
+    public string DownText { get => GetValue(DownTextProperty); set => SetValue(DownTextProperty, value); }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == TextProperty || change.Property == DirectionProperty || change.Property == UpTextProperty || change.Property == DownTextProperty) Show();
+    }
+
+    private void Show()
+    {
+        PseudoClasses.Set(":up", Direction == SortDirection.Up);
+        PseudoClasses.Set(":down", Direction == SortDirection.Down);
+        // The arrow alone would say nothing to a screen reader, nor what a click does next.
+        Avalonia.Automation.AutomationProperties.SetName(this, Direction switch
+        {
+            SortDirection.Up => $"{Text}, sorted {UpText}",
+            SortDirection.Down => $"{Text}, sorted {DownText}",
+            _ => $"{Text}, not sorted"
+        });
+        ToolTip.SetTip(this, Direction switch
+        {
+            SortDirection.Up => $"Sorted {UpText}. Click for {DownText}.",
+            SortDirection.Down => $"Sorted {DownText}. Click for the order they were added in.",
+            _ => $"Sort {UpText}"
+        });
     }
 }
 

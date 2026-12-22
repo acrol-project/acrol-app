@@ -42,6 +42,20 @@ public sealed partial class MainWindow : Window
                 e.Handled = true;
                 return;
             }
+            // Ctrl+F goes to the search box of the list of sounds that is open, and Esc in it empties it.
+            if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control && Model is { Dialog.IsOpen: false, OnEditor: true } && SearchBox() is { } search)
+            {
+                search.Focus();
+                search.SelectAll();
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && e.Source is TextBox { Name: "SearchBox", Text.Length: > 0 } typed)
+            {
+                typed.Text = "";
+                e.Handled = true;
+                return;
+            }
             if ((e.Key == Key.Left && e.KeyModifiers == KeyModifiers.Alt || e.Key == Key.BrowserBack) && Model is { Dialog.IsOpen: false } model)
             {
                 model.BackCommand.Execute(null);
@@ -102,4 +116,6 @@ public sealed partial class MainWindow : Window
             else YesButton.Focus();
         }, DispatcherPriority.Loaded);
     }
+
+    private TextBox? SearchBox() => this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(b => b.Name == "SearchBox" && b.IsEffectivelyVisible);
 }

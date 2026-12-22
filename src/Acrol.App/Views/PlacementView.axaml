@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Acrol.App.ViewModels" xmlns:d="using:Acrol.App.Design"
+             x:Class="Acrol.App.Views.PlacementView" x:DataType="vm:PicturePlacement">
+  <!-- Where a picture sits in its square. The same for the logo and for the icon of the radio wheel. -->
+  <StackPanel Spacing="8">
+    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+      <TextBlock Classes="muted" Text="{Binding ScaleText}" VerticalAlignment="Center" />
+      <Slider Name="ScaleSlider" Grid.Column="1" Minimum="0.25" Maximum="3" SmallChange="0.05" LargeChange="0.25" Value="{Binding ScaleX}" AutomationProperties.Name="{Binding ScaleText}" />
+      <ToggleButton Name="SameScaleButton" Grid.Column="2" Classes="icon" d:Ui.Icon="{DynamicResource Icon.Link}" d:Ui.Hint="Same width and height" IsChecked="{Binding SameScale}" />
+      <TextBlock Grid.Row="1" Classes="muted" Text="Height" VerticalAlignment="Center" IsVisible="{Binding !SameScale}" />
+      <Slider Name="ScaleYSlider" Grid.Row="1" Grid.Column="1" Minimum="0.25" Maximum="3" SmallChange="0.05" LargeChange="0.25" Value="{Binding ScaleY}" IsVisible="{Binding !SameScale}" AutomationProperties.Name="Height" />
+      <TextBlock Grid.Row="2" Classes="muted" Text="Sideways" VerticalAlignment="Center" />
+      <Slider Name="OffsetXSlider" Grid.Row="2" Grid.Column="1" Minimum="-1" Maximum="1" SmallChange="0.02" LargeChange="0.1" Value="{Binding OffsetX}" AutomationProperties.Name="Sideways" />
+      <TextBlock Grid.Row="3" Classes="muted" Text="Up or down" VerticalAlignment="Center" />
+      <Slider Name="OffsetYSlider" Grid.Row="3" Grid.Column="1" Minimum="-1" Maximum="1" SmallChange="0.02" LargeChange="0.1" Value="{Binding OffsetY}" AutomationProperties.Name="Up or down" />
+      <TextBlock Grid.Row="4" Classes="muted" Text="Turn" VerticalAlignment="Center" />
+      <Slider Name="AngleSlider" Grid.Row="4" Grid.Column="1" Minimum="-180" Maximum="180" SmallChange="1" LargeChange="15" Value="{Binding Angle}" AutomationProperties.Name="Turn" />
+      <TextBlock Grid.Row="4" Grid.Column="2" Classes="muted num" Text="{Binding Angle, StringFormat={}{0:0}°}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+      <TextBlock Grid.Row="5" Classes="muted" Text="Behind it" VerticalAlignment="Center" />
+      <ComboBox Name="BackdropBox" Grid.Row="5" Grid.Column="1" ItemsSource="{x:Static vm:PicturePlacement.Backdrops}" SelectedIndex="{Binding Backdrop}" MinWidth="140" VerticalAlignment="Center" ToolTip.Tip="What shows where the picture does not fill the square" AutomationProperties.Name="Behind the picture" />
+    </Grid>
+    <WrapPanel ItemSpacing="4" LineSpacing="8">
+      <ToggleButton Name="FlipXButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.FlipSideways}" d:Ui.Hint="Mirror" IsChecked="{Binding FlipX}" />
+      <ToggleButton Name="FlipYButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.FlipUpsideDown}" d:Ui.Hint="Upside down" IsChecked="{Binding FlipY}" />
+      <Button Name="TurnLeftButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.TurnLeft}" d:Ui.Hint="Quarter turn left" Command="{Binding TurnLeftCommand}" />
+      <Button Name="TurnRightButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.TurnRight}" d:Ui.Hint="Quarter turn right" Command="{Binding TurnRightCommand}" />
+      <Button Name="ResetPlaceButton" Classes="subtle" d:Ui.Icon="{DynamicResource Icon.Reset}" Content="Reset" Command="{Binding ResetCommand}" IsEnabled="{Binding IsPlaced}" Margin="8,0,0,0" />
+    </WrapPanel>
+  </StackPanel>
+</UserControl>

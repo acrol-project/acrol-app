@@ -13,5 +13,7 @@
     <ResourceInclude Source="/Design/Controls/DropZone.axaml" />
     <ResourceInclude Source="/Design/Controls/StepBox.axaml" />
     <ResourceInclude Source="/Design/Controls/Timeline.axaml" />
+    <ResourceInclude Source="/Design/Controls/SaveMark.axaml" />
+    <ResourceInclude Source="/Design/Controls/SortHeader.axaml" />
   </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

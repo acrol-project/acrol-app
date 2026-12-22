@@ -103,7 +103,7 @@ Two different things that must look different:
 
 ### PageHeader
 
-The top of every page. `Title` is where you are. On a page that was opened from another, `Trail` names that page and the header shows a back arrow and `Trail > Title`; both go back (`BackCommand`). `Note` is a quiet word such as "Saved". The page's own actions are its content, at the right, main action last.
+The top of every page. `Title` is where you are. On a page that was opened from another, `Trail` names that page and the header shows a back arrow and `Trail > Title`; both go back (`BackCommand`). `Aside` is a small mark right after the title, such as a `SaveMark`, and `Note` a quiet line for what a mark cannot say, such as why something could not be saved. The page's own actions are its content, at the right, main action last.
 
 ### Field
 
@@ -133,6 +133,32 @@ One thing to know on this page, in one line, with at most two buttons as its con
 - `Border.wheel`: a station's icon as on the game's radio wheel, round on black in both themes. `Border.picture`: any other picture.
 - `Border.stepper`: a number with a minus at its left and a plus at its right, in one outline so that the three read as one control. The number is a button of classes `subtle small tight` that opens a slider for large changes, and takes `changed` when it is not the default. The volume of a sound is one.
 
+### SaveMark
+
+Whether what is on the screen is saved, as a floppy disk next to its name: `<d:SaveMark State="Unsaved" Hint="Not saved" />`.
+
+| `State` | Shape | Colour |
+|---|---|---|
+| `Saved` | a floppy disk | green |
+| `Unsaved` | a floppy disk with a pen | amber |
+| `Saving` | a floppy disk with two arrows | grey |
+| `Failed` | a floppy disk | red, and the reason in words next to it |
+| `None` | nothing | |
+
+The shape changes with the colour, so that the colour is never all that tells. `Hint` is the same in words: it shows when the mark is pointed at, and it is what a screen reader says.
+
+### A table
+
+A list whose rows have the same parts in the same places, such as the sounds of a station.
+
+- **Columns** are written once, as text in a resource (`<x:String x:Key="Columns.Sounds">32,3*,2*,72,116,32,32</x:String>`), and given to the grid of the headings and to the grid of every row with `d:Ui.Columns="{StaticResource Columns.Sounds}"`. A heading then cannot end up beside its column when a row gains a part.
+- **Headings** are a `Border.row` above the list. A column that can be sorted has a `SortHeader`; one that cannot has a `TextBlock.heading`.
+- **`SortHeader`**: `Text`, a `Command` that the table sorts on, and `Direction` (`None`, `Up`, `Down`), which the table sets back and which shows as an arrow. One column is sorted at a time. A click goes from A to Z to Z to A and back to the table's own order. `UpText` and `DownText` say what the two mean where it is not the alphabet ("shortest first"); a screen reader hears "Length, sorted shortest first".
+- **Rows** are a `Border.row` each. Text that is typed in place is a `TextBox.inline`, whose text starts 8 from the edge of its column like a heading's.
+- **Searching** is a text box above the headings, with `Icon.Search` in front, a cross to empty it, and the count next to it: "240 songs", or "3 of 240". Ctrl+F goes to it and Esc empties it. When nothing matches, an `EmptyState` says so and offers to clear the search.
+- **Long lists**: give the `ItemsControl` a `VirtualizingStackPanel` as its panel, so that rows exist only where they are in view. What a row can open (the trim panel) is made when it opens, not with the row. `d:Ui.StartOver` on the `ScrollViewer`, bound to something that changes with the search and the order, starts at the top again.
+- Sorting and searching are for the eye: they change what is shown, never the order of what is saved.
+
 ### StepBox
 
 A value that is typed, with a step at each side: a time, a length in seconds. It looks like the stepper above, with a text box in the middle.
@@ -155,7 +181,7 @@ A sound drawn along its length, to choose the part of it that plays.
 
 The handles are for the mouse. Give every Timeline the same four values as `StepBox`es next to it, as the editor does: that is how the keyboard and a screen reader set them, and how anyone sets them exactly.
 
-`d:Ui.Reveal`, on any control, scrolls it into view when it turns true: for a part that opens under what was clicked, as this one does.
+`d:Ui.Reveal`, on any control, scrolls it into view when it turns true: for a part that opens under what was clicked, as this one does. It acts only on what holds the keyboard, which is what was just clicked, so that a row of a long list is not pulled into view when it is merely drawn again.
 
 ### Dialog and toast
 

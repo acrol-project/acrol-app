@@ -99,7 +99,7 @@ public sealed class EditTests : IDisposable
         Assert.True(station.IsReady, string.Join("\n", station.Problems));
         Assert.Equal(["0:04", "1:04", "0:04"], station.Lists[0].Rows.Select(r => r.LengthText));      // known without listening
         Assert.StartsWith("3 songs, 1:12", station.Summary);
-        Assert.NotNull(station.Logo);
+        Assert.True(station.HasLogo);      // that it shows is seen in the tests of the window: a picture is only drawn while the app runs
         Assert.Contains("The rest works without it", model.Maker.FfmpegText);
         Assert.Equal(original, File.ReadAllBytes(InStations));       // only looking changes nothing
 

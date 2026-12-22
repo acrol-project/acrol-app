@@ -159,13 +159,20 @@
   </Style>
 
   <!-- A value in a table that is no longer what it is by default, such as a volume. -->
-  <Style Selector="Button.changed">
+  <Style Selector="Button.changed, ToggleButton.changed">
     <Setter Property="Foreground" Value="{DynamicResource Accent.Text}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
   <!-- A text box in a table: looks like text until you point at it or type in it. -->
   <Style Selector="TextBox.inline">
+    <!-- Its text starts 8 from the edge of its column, like text that cannot be typed in and like the heading above. -->
+    <Setter Property="Padding" Value="7,6,6,5" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <!-- Behind a question the page cannot be used, and a table must not turn into a grid of grey boxes for it. -->
+  <Style Selector="TextBox.inline:disabled /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
   </Style>

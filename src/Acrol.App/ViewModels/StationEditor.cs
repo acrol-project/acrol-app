@@ -26,6 +26,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     private bool _unbuiltWhenSaved;
     private int _changes;
     private SKBitmap? _logoSource, _iconSource;
+    private bool _iconSourceIsSquare;       // a finished square of the logo's size, or else a picture as it came
     private string? _logoFile, _smallFile, _iconFile;       // written by this app since the station was opened; others are never overwritten
     private SoundRow? _playing;
     private CancellationTokenSource? _stopPlaying;
@@ -33,9 +34,15 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     public StationEditor(MakerViewModel maker, StationProject project)
     {
         (_maker, _project) = (maker, project);
+        LogoPlace = new PicturePlacement(() => LogoSource() != null, () =>
+        {
+            MakeLogo();
+            if (IconFromLogo) MakeIcon();
+        });
+        IconPlace = new PicturePlacement(() => IconSource() != null, MakeIcon);
         Lists =
         [
-            new SoundList("tracks", "song", "Songs", "Add songs", "Two or three are enough to try. Songs repeat, so add more for a station you keep."),
+            new SoundList("tracks", "song", "Songs", "Add songs", "The songs your radio plays, in an order randomized by the game."),
             new SoundList("segments", "clip", "Host clips", "Add host clips", "Someone talking between songs. Make them fit anywhere."),
             new SoundList("idents", "jingle", "Jingles", "Add jingles", "The station's name, said or sung. At least 3 seconds long."),
             new SoundList("ads", "ad", "Adverts", "Add adverts", "Your own adverts, between songs.")
@@ -94,7 +101,12 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     public string MoreSteps => Steps.Count > 1 ? $"and {Steps.Count - 1} more" : "";
 
     [RelayCommand]
-    private void GoToNext() { if (Next is { } next) ShowSection(next.Section); }
+    private void GoToNext()
+    {
+        if (Next is not { } next) return;
+        ShowSection(next.Section);
+        if (OnList) Shown.Search = "";      // what needs a look must not be hidden by a search
+    }
 
     /// <summary>Whether something changed since the station was built here. A change is in the game only once the station is built.</summary>
     internal bool HasUnbuiltChanges { get; set; }
@@ -228,7 +240,15 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
 
     // Saving and checking.
 
+    /// <summary>Saved or not, in a word. With <see cref="SaveState"/> it is what the mark next to the station's name shows and says.</summary>
     [ObservableProperty] private string _saveText = "";
+
+    [ObservableProperty] private SaveState _saveState;
+
+    /// <summary>Why the station could not be saved. Written out next to the mark, which alone could not say it.</summary>
+    [ObservableProperty] private string? _saveProblem;
+
+    private void Says(SaveState state, string text, string? problem = null) => (SaveState, SaveText, SaveProblem) = (state, text, problem);
     [ObservableProperty] private IReadOnlyList<string> _problems = [];
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanBuild))]
@@ -241,14 +261,15 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         IsSaved = false;
         HasUnbuiltChanges = true;
         IsBuilt = false;
-        SaveText = _maker.AutoSaves ? "Saving" : "Not saved";
+        if (_maker.AutoSaves) Says(SaveState.Saving, "Saving");
+        else Says(SaveState.Unsaved, "Not saved");
         try { await Task.Delay(SaveDelay, _closed.Token); }
         catch (OperationCanceledException) { return; }
         if (change == _changes) await Settle();
     }
 
     /// <summary>After a change: saved and checked, or only checked when saving waits for the player.</summary>
-    private Task Settle() => _maker.AutoSaves ? Flush() : Check();
+    internal Task Settle() => _maker.AutoSaves ? Flush() : Check();
 
     /// <summary>Saves now.</summary>
     /// <returns>Whether the folder holds what the screen shows.</returns>
@@ -263,11 +284,11 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
             _copied.Clear();
             _unbuiltWhenSaved = HasUnbuiltChanges;
             IsSaved = true;
-            SaveText = "Saved";
+            Says(SaveState.Saved, "Saved");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            SaveText = "Not saved: " + e.Message;
+            Says(SaveState.Failed, "Not saved: " + e.Message, "Not saved: " + e.Message);
         }
         return IsSaved;
     }
@@ -309,7 +330,8 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }      // it stays in the folder, unused
         }
         _copied.Clear();
-        (HasUnbuiltChanges, IsSaved, SaveText) = (_unbuiltWhenSaved, true, "");
+        (HasUnbuiltChanges, IsSaved) = (_unbuiltWhenSaved, true);
+        Says(SaveState.None, "");
     }
 
     private void ShowProblems(IReadOnlyList<Diagnostic> found)
@@ -378,7 +400,6 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     [ObservableProperty] private Bitmap? _logo;
     [ObservableProperty] private Bitmap? _icon;
 
-    private Placement _place = Placement.Centred;
     private double _iconLevel = 0.5;
     private bool _iconInverted;
 
@@ -394,72 +415,11 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         return _logoSource;
     }
 
-    private void Place(Placement place, [System.Runtime.CompilerServices.CallerMemberName] string? property = null)
-    {
-        if (place == _place || LogoSource() == null) return;
-        _place = place;
-        OnPropertyChanged(property);
-        OnPropertyChanged(nameof(IsPlaced));
-        MakeLogo();
-        if (IconFromLogo) MakeIcon();
-    }
+    /// <summary>Where the logo's picture sits in its square.</summary>
+    public PicturePlacement LogoPlace { get; }
 
-    /// <summary>How large the picture is: 1 fills the square. With <see cref="SameScale"/> off, this is its width only.</summary>
-    public double ScaleX
-    {
-        get => _place.ScaleX;
-        set
-        {
-            Place(SameScale ? _place with { ScaleX = value, ScaleY = value } : _place with { ScaleX = value });
-            OnPropertyChanged(nameof(ScaleY));
-        }
-    }
-
-    public double ScaleY { get => _place.ScaleY; set => Place(_place with { ScaleY = value }); }
-
-    /// <summary>Width and height change together, so that the picture keeps its shape.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ScaleText))]
-    private bool _sameScale = true;
-
-    partial void OnSameScaleChanged(bool value)
-    {
-        if (!value) return;
-        Place(_place with { ScaleY = _place.ScaleX }, nameof(ScaleY));
-    }
-
-    public string ScaleText => SameScale ? "Size" : "Width";
-
-    public double OffsetX { get => _place.OffsetX; set => Place(_place with { OffsetX = value }); }
-    public double OffsetY { get => _place.OffsetY; set => Place(_place with { OffsetY = value }); }
-    public bool FlipX { get => _place.FlipX; set => Place(_place with { FlipX = value }); }
-    public bool FlipY { get => _place.FlipY; set => Place(_place with { FlipY = value }); }
-
-    public IReadOnlyList<string> Backdrops { get; } = ["Automatic", "Black", "White"];
-    public int Backdrop { get => (int)_place.Backdrop; set => Place(_place with { Backdrop = (Backdrop)Math.Clamp(value, 0, 2) }); }
-
-    /// <summary>Turned to the right by this many whole degrees, from -180 to 180.</summary>
-    public double Angle { get => _place.Angle; set => Place(_place with { Angle = Math.Clamp(Math.Round(value), -180, 180) }); }
-
-    [RelayCommand]
-    private void TurnLeft() => Angle = Quarter(-90);
-
-    [RelayCommand]
-    private void TurnRight() => Angle = Quarter(90);
-
-    /// <summary>A quarter turn further, coming round at half a turn.</summary>
-    private double Quarter(double by) => (_place.Angle + by) switch { > 180 and var a => a - 360, <= -180 and var a => a + 360, var a => a };
-
-    /// <summary>Whether the picture is anywhere else than in the middle, as it is, filling the square.</summary>
-    public bool IsPlaced => _place != Placement.Centred;
-
-    [RelayCommand]
-    private void ResetPlace()
-    {
-        SameScale = true;
-        Place(Placement.Centred, "");
-        OnPropertyChanged("");      // every slider and switch goes back
-    }
+    /// <summary>Where the wheel's picture sits in its square. With the logo as its picture, this comes on top of the logo's own.</summary>
+    public PicturePlacement IconPlace { get; }
 
     // The icon of the radio wheel: the logo, or another picture; as it is, or white on black.
 
@@ -478,7 +438,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         set
         {
             if (!SetProperty(ref _iconMono, value)) return;
-            if (value && IconSource() is { } source) Suggest(source);
+            if (value) Suggest();
             MakeIcon();
         }
     }
@@ -516,14 +476,21 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         return apart < 36;      // of 765: the same picture, made small by another program
     }
 
-    /// <summary>The square picture the icon is made from: the logo, or the picture chosen in its place.</summary>
+    /// <summary>The picture the icon is made from: the finished logo, or the picture chosen in its place.</summary>
     private SKBitmap? IconSource()
     {
         if (_iconSource != null) return _iconSource;
         // Opened with finished pictures: start from those.
         using SKBitmap? existing = Opened(IconFromLogo ? "logo" : "logoSmall") ?? Opened("logo");
+        _iconSourceIsSquare = true;
         return _iconSource = existing == null ? null : LogoMaker.Logo(existing);
     }
+
+    /// <summary>The square the wheel shows: its picture, placed. The caller disposes of it.</summary>
+    private SKBitmap? PlacedIcon() =>
+        IconSource() is not { } source ? null
+        : _iconSourceIsSquare && !IconPlace.IsPlaced ? source.Copy()
+        : LogoMaker.Logo(source, IconPlace.Value);
 
     /// <summary>The wheel icon in colour, as the game will draw it, for a station as it was opened.</summary>
     private Bitmap? FlatIcon()
@@ -538,8 +505,11 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    private void Suggest(SKBitmap source)
+    /// <summary>Starts white on black from what suits the picture.</summary>
+    private void Suggest()
     {
+        using SKBitmap? source = PlacedIcon();
+        if (source == null) return;
         (_iconLevel, _iconInverted) = LogoMaker.Suggest(source);
         OnPropertyChanged(nameof(IconLevel));
         OnPropertyChanged(nameof(IconInverted));
@@ -557,10 +527,11 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     {
         if (!HasLogo) return;
         IconFromLogo = true;
+        IconPlace.Start();
         _iconSource = null;
-        if (LogoSource() is { } picture) _iconSource = LogoMaker.Logo(picture, _place);
-        if (IconSource() is not { } source) return;
-        if (IconMono) Suggest(source);
+        if (LogoSource() is { } picture) (_iconSource, _iconSourceIsSquare) = (LogoMaker.Logo(picture, LogoPlace.Value), true);
+        if (IconSource() == null) return;
+        if (IconMono) Suggest();
         MakeIcon();
     }
 
@@ -575,28 +546,30 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         }
         if (onlyIcon)
         {
-            using (picture) _iconSource = LogoMaker.Logo(picture);
+            // Kept as it came, so that it can be placed in the square again and again.
+            (_iconSource, _iconSourceIsSquare) = (picture, false);
             IconFromLogo = false;
+            IconPlace.Start();
         }
         else
         {
             _logoSource?.Dispose();
             _logoSource = picture;
-            _place = Placement.Centred;
-            SameScale = true;
+            LogoPlace.Start();      // a new picture starts in the middle
             MakeLogo();
-            OnPropertyChanged("");      // a new picture starts in the middle
+            OnPropertyChanged("");
             if (!IconFromLogo) return;      // the wheel keeps the picture that was chosen for it
+            IconPlace.Start();
         }
-        if (IconMono) Suggest(_iconSource!);
+        if (IconMono) Suggest();
         MakeIcon();
     }
 
     private void MakeLogo()
     {
-        SKBitmap logo = LogoMaker.Logo(_logoSource!, _place);
+        SKBitmap logo = LogoMaker.Logo(_logoSource!, LogoPlace.Value);
         Logo = Put("logo", _logoFile ??= _project.FreeFile("logo", ".png"), logo);
-        if (IconFromLogo) _iconSource = logo;
+        if (IconFromLogo) (_iconSource, _iconSourceIsSquare) = (logo, true);
         OnPropertyChanged(nameof(HasLogo));
         OnPropertyChanged(nameof(LogoButtonText));
     }
@@ -607,7 +580,8 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     /// </summary>
     private void MakeIcon()
     {
-        if (IconSource() is not { } source) return;
+        using SKBitmap? source = PlacedIcon();
+        if (source == null) return;
         using SKBitmap small = LogoMaker.Small(source);
         Put("logoSmall", _smallFile ??= _project.FreeFile("logo-small", ".png"), small, show: false);     // so that the build has nothing to convert
         if (IconMono)
@@ -661,47 +635,80 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     [RelayCommand]
     private async Task AddSounds() => await Add(Shown, await _maker.Platform.PickFiles(Shown.AddText, "Sound files", SoundFiles.Extensions));
 
-    /// <summary>Copies sound files into the station's folder and lists them.</summary>
+    /// <summary>
+    /// Copies sound files into the station's folder and lists them. A file that looks like a sound the list already has is held
+    /// back, and one question at the end asks whether to add those all the same.
+    /// </summary>
     public async Task Add(SoundList list, IReadOnlyList<string> files)
     {
         if (files.Count == 0 || _maker.Dialog.IsOpen || await _maker.NeedFfmpeg("Adding sounds") is not { } ffmpeg) return;
         var failed = new List<string>();
+        var twins = new List<(string File, string Why)>();
+        var sizes = new Dictionary<string, long>();
+        int before = list.Rows.Count;
         using var stop = new CancellationTokenSource();
-        try
+
+        async Task All(IReadOnlyList<string> some, bool anyway)
         {
-            for (int i = 0; i < files.Count; i++)
+            try
             {
-                _maker.Dialog.Wait(list.AddText, Path.GetFileName(files[i]), 100.0 * i / files.Count, stop.Cancel);
-                try { await Add(ffmpeg, list, files[i], stop.Token); }
-                catch (BuildException e) { failed.Add(e.Message); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { failed.Add($"{Path.GetFileName(files[i])}: {e.Message}"); }
+                for (int i = 0; i < some.Count; i++)
+                {
+                    _maker.Dialog.Wait(list.AddText, Path.GetFileName(some[i]), 100.0 * i / some.Count, stop.Cancel);
+                    try { if (await Add(ffmpeg, list, some[i], sizes, anyway, stop.Token) is { } why) twins.Add((some[i], why)); }
+                    catch (BuildException e) { failed.Add(e.Message); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { failed.Add($"{Path.GetFileName(some[i])}: {e.Message}"); }
+                }
             }
+            catch (OperationCanceledException) { }      // what was added stays
+            _maker.Dialog.Close();
+            Counted();
         }
-        catch (OperationCanceledException) { }      // what was added stays
-        _maker.Dialog.Close();
-        list.CountChanged();
-        OnPropertyChanged(nameof(CanRemoveAll));
-        Changed();
-        await Settle();
-        if (failed.Count > 0) await _maker.Dialog.Ask("Some files could not be added", "The others are in the station.", "OK", null, warnings: failed);
+
+        void Counted()
+        {
+            list.CountChanged();
+            OnPropertyChanged(nameof(CanRemoveAll));
+        }
+
+        await All(files, anyway: false);
+        if (twins.Count > 0 && !stop.IsCancellationRequested)
+        {
+            int count = twins.Count;
+            string title = count == 1 ? $"1 {list.Noun(1)} is already in this station" : $"{count} {list.Noun(count)} are already in this station";
+            string text = (count == 1 ? "Add it again, or skip it?" : "Add them again, or skip them?") + (list.Rows.Count > before ? " The others are in the station." : "");
+            if (await _maker.Dialog.Ask(title, text, "Add anyway", "Skip", warnings: twins.Select(t => t.Why).ToList()))
+                await All(twins.Select(t => t.File).ToList(), anyway: true);
+        }
+        if (list.Rows.Count != before)
+        {
+            Changed();
+            await Settle();
+        }
+        if (failed.Count > 0) await _maker.Dialog.Ask("Some files could not be added", list.Rows.Count > before ? "The others are in the station." : "Nothing was added.", "OK", null, warnings: failed);
     }
 
-    private async Task Add(Ffmpeg ffmpeg, SoundList list, string source, CancellationToken cancel)
+    /// <returns>Nothing when the file was added. Otherwise what it was held back for: the sound it looks the same as, in words.</returns>
+    private async Task<string?> Add(Ffmpeg ffmpeg, SoundList list, string source, Dictionary<string, long> sizes, bool anyway, CancellationToken cancel)
     {
         if (!SoundFiles.Accepts(source)) throw new BuildException($"{Path.GetFileName(source)}: ACROL cannot use this kind of file.");
+        SoundInfo info = await ffmpeg.DescribeAsync(source, cancel);
+        SongLabels labels = SongLabels.From(source, info.Tags);
+        if (!anyway && await Twin(list, source, labels, info.Length, sizes, cancel) is { } twin) return twin;
         string? file = await Task.Run(() => Present(list, source), cancel);
-        SoundInfo info;
-        if (file != null) info = await ffmpeg.DescribeAsync(_project.FullPath(file), cancel);
-        else
+        if (file == null)
         {
             file = _project.FreeFile(Wanted(list, source), SoundFiles.PackExtension(source));
             string target = _project.FullPath(file);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             try
             {
-                if (SoundFiles.NeedsConversion(source)) await ffmpeg.ConvertAsync(source, target, cancel);
+                if (SoundFiles.NeedsConversion(source))
+                {
+                    await ffmpeg.ConvertAsync(source, target, cancel);
+                    info = info with { Length = (await ffmpeg.DescribeAsync(target, cancel)).Length };
+                }
                 else await Task.Run(() => File.Copy(source, target), cancel);
-                info = await ffmpeg.DescribeAsync(target, cancel);
             }
             catch
             {
@@ -711,7 +718,6 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
             _copied.Add(file);
         }
 
-        SongLabels labels = SongLabels.From(source, info.Tags);
         bool song = list.Key == "tracks";
         var entry = new JObject { ["id"] = _project.FreeId(list.Key, StationProject.Slug(song && labels.Title.Length > 0 ? labels.Title : Path.GetFileNameWithoutExtension(source)) ?? list.Prefix) };
         if (list.Key == "segments") entry["kind"] = "chatter";
@@ -726,7 +732,68 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         }
         _project.Add(list.Key, entry);
         list.Rows.Add(new SoundRow(this, list, entry) { Length = info.Length });
+        return null;
     }
+
+    // Twice the same sound. Two checks that cost next to nothing, since the title, the artist and the length are read anyway:
+    // the very same file, byte for byte; or the same title and artist (for a clip, the same file name) with the same length
+    // within two seconds, which also finds a song that is there as MP3 and comes again as FLAC. Not found: the same recording
+    // under other tags or another name. Found though it is another sound: two versions with the same title, artist and length.
+    // That is why the person is asked and may add it all the same.
+
+    private static readonly TimeSpan SameLength = TimeSpan.FromSeconds(2);
+
+    private async Task<string?> Twin(SoundList list, string source, SongLabels labels, TimeSpan length, Dictionary<string, long> sizes, CancellationToken cancel)
+    {
+        List<SoundRow> rows = list.Rows.ToList();
+        if (rows.Count == 0) return null;
+        string name = Path.GetFileName(source);
+        if (await Task.Run(() => SameFile(rows, source, sizes), cancel) is { } same) return $"{name}: the same file as {Called(same)}";
+
+        bool Near(SoundRow row) => row.Length == default || length == default || (row.Length - length).Duration() <= SameLength;
+        if (list.Key == "tracks")
+        {
+            string title = Plain(labels.Title), artist = Plain(labels.Artist);
+            if (title.Length == 0) return null;
+            SoundRow? alike = rows.FirstOrDefault(r => Plain(r.Title) == title && Plain(r.Artist) == artist && Near(r));
+            return alike == null ? null : $"{name}: the same title{(artist.Length > 0 ? ", artist" : "")} and length as {Called(alike)}";
+        }
+        string[] names = [Plain(Path.GetFileName(Wanted(list, source))), Plain(Path.GetFileNameWithoutExtension(source))];
+        SoundRow? named = rows.FirstOrDefault(r => Near(r) && (names.Contains(Plain(r.Name)) || names.Contains(Plain(Numbered().Replace(r.Name, "")))));
+        return named == null ? null : $"{name}: the same name and length as {Called(named)}";
+    }
+
+    /// <summary>The row whose file is this very file, or holds the same bytes. Sizes are looked up once for all the files of one go.</summary>
+    private SoundRow? SameFile(List<SoundRow> rows, string source, Dictionary<string, long> sizes)
+    {
+        string full = Path.GetFullPath(source);
+        long size = new FileInfo(source).Length;
+        byte[]? bytes = null;
+        foreach (SoundRow row in rows)
+        {
+            string path = Path.GetFullPath(_project.FullPath(row.File));
+            if (path.Equals(full, StringComparison.OrdinalIgnoreCase)) return row;
+            try
+            {
+                if (!sizes.TryGetValue(path, out long other)) sizes[path] = other = File.Exists(path) ? new FileInfo(path).Length : -1;
+                if (other != size) continue;
+                bytes ??= File.ReadAllBytes(source);
+                if (File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes)) return row;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }      // a sound that cannot be read is no reason to refuse another
+        }
+        return null;
+    }
+
+    private static string Called(SoundRow row) =>
+        !row.IsSong || row.Title.Length == 0 ? row.Name : row.Artist.Length > 0 ? $"\u201c{row.Title}\u201d by {row.Artist}" : $"\u201c{row.Title}\u201d";
+
+    /// <summary>A name as it is compared: its letters and digits, small and without accents.</summary>
+    private static string Plain(string text) => string.Concat(SoundList.Fold(text).Where(char.IsLetterOrDigit));
+
+    /// <summary>The number that a second file of the same name gets: "-2".</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"-\d+$")]
+    private static partial System.Text.RegularExpressions.Regex Numbered();
 
     private static string Wanted(SoundList list, string source) => $"audio/{list.Prefix}-{StationProject.Slug(Path.GetFileNameWithoutExtension(source)) ?? "file"}";
 
