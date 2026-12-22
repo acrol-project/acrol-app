@@ -19,8 +19,8 @@ permissions:
 
 env:
   # What goes into the download besides this repository.
-  CORE_COMMIT: 182f1e72ba3f5f3926d350d39248d0c5ebdf63f7
-  GTA5_COMMIT: fd8b18efc7477032684a58f3de1e81ef0dc26525
+  CORE_COMMIT: a0a41c16f2096f04a113d7be9b1893da72db27a9
+  GTA5_COMMIT: 1421192276d1a292610aeba846291d03e5e481c3
   VERSION: ${{ inputs.version }}
 
 jobs:
