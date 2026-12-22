@@ -5,7 +5,7 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Grid ColumnDefinitions="Auto,Auto,*,Auto" MinHeight="40">
-          <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Back}" d:Ui.Hint="Back" Command="{TemplateBinding BackCommand}" Margin="-8,0,4,0"
+          <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Back}" d:Ui.Hint="Back" Command="{TemplateBinding BackCommand}" Margin="0,0,4,0"
                   IsVisible="{TemplateBinding Trail, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{TemplateBinding Trail, Converter={x:Static ObjectConverters.IsNotNull}}">
             <Button Classes="subtle" Content="{TemplateBinding Trail}" Command="{TemplateBinding BackCommand}" Foreground="{DynamicResource Text.Muted}" FontSize="{DynamicResource Font.Title}" Padding="4,0" />

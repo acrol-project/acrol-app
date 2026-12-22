@@ -28,6 +28,13 @@
             <ComboBox Name="AccentBox" Grid.Row="2" Grid.Column="1" ItemsSource="{Binding Accents}" SelectedIndex="{Binding Accent}" MinWidth="180" VerticalAlignment="Center" AutomationProperties.Name="Accent colour" />
           </Grid>
         </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="heading" Text="Stations you make" />
+            <CheckBox Name="AutoSaveBox" Content="Save changes automatically" IsChecked="{Binding AutoSave}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Off: a station has a Save button, and ACROL asks before you leave changes that are not saved." />
+          </StackPanel>
+        </Border>
         <Border Classes="card" IsVisible="{Binding IsInstalled}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <StackPanel Spacing="4">

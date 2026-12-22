@@ -29,6 +29,9 @@ public sealed class AppSettings
     /// <summary>The accent colour by its name, such as "violet". Null to use the one of Windows.</summary>
     public string? Accent { get; set; }
 
+    /// <summary>Whether a station being made is saved at every change. Without it there is a Save button, and a question before unsaved changes are left.</summary>
+    public bool AutoSave { get; set; }
+
     /// <summary>Folders of stations being made, the last one first.</summary>
     public List<string> Projects { get; set; } = [];
 

@@ -84,6 +84,7 @@
           <TextBlock DockPanel.Dock="Top" Classes="title" Text="{Binding Dialog.Title}" TextWrapping="Wrap" Margin="0,0,0,12" />
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,24,0,0" IsVisible="{Binding !Dialog.IsWaiting}">
             <Button Name="NoButton" Content="{Binding Dialog.No}" Command="{Binding Dialog.RefuseCommand}" IsVisible="{Binding Dialog.No, Converter={x:Static ObjectConverters.IsNotNull}}" IsCancel="True" />
+            <Button Name="OtherButton" Content="{Binding Dialog.Other}" Command="{Binding Dialog.TakeOtherCommand}" IsVisible="{Binding Dialog.Other, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <Button Name="YesButton" Classes="primary" Classes.danger="{Binding Dialog.IsDanger}" Command="{Binding Dialog.AcceptCommand}" AutomationProperties.Name="{Binding Dialog.Yes}">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <PathIcon Data="{DynamicResource Icon.Shield}" IsVisible="{Binding Dialog.NeedsPermission}" />

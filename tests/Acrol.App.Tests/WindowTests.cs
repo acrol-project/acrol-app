@@ -112,6 +112,13 @@ public sealed class WindowTests : IDisposable
             Assert.True(model.OnSettings);
             Picture(window, "settings", all: true);
             Assert.Contains(window.GetVisualDescendants().OfType<ComboBox>(), b => b.Name == "AccentBox" && b.SelectedIndex == 0 && b.ItemCount == 6);
+            // Saving is by hand unless this is ticked.
+            CheckBox autoSave = window.GetVisualDescendants().OfType<CheckBox>().Single(b => b.Name == "AutoSaveBox");
+            Assert.False(autoSave.IsChecked == true || model.AutoSave);
+            autoSave.IsChecked = true;
+            Assert.True(model.AutoSave);
+            autoSave.IsChecked = false;
+            Assert.False(model.AutoSave);
             Click(window, "StationsTab");
             Picture(window, "stations-unusable");
             File.Delete(Path.Combine(Stations, "broken.radiopack"));
@@ -370,6 +377,31 @@ public sealed class WindowTests : IDisposable
             first.Position = 2.6;
             Picture(window, "editor-trim", all: true);
             first.Position = double.NaN;
+            // Each fade has a corner at the top to pull: from where the sound starts, into it.
+            (first.FadeIn, first.FadeOut) = (0, 0);
+            Point Top(double time, double aside) => timeline.TranslatePoint(new Point(time / timeline.Length * timeline.Bounds.Width + aside, 5), window)!.Value;
+            window.MouseMove(Top(first.Start, 6));
+            Assert.Equal("Fade in", ToolTip.GetTip(timeline));
+            window.MouseDown(Top(first.Start, 6), MouseButton.Left);
+            window.MouseMove(Top(first.Start + 0.4, 6));
+            window.MouseMove(Top(first.Start + 0.75, 6));
+            window.MouseUp(Top(first.Start + 0.75, 6), MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(0.75, first.FadeIn, 0.03);
+            Assert.Equal((2.0, 0.0), (Math.Round(first.Start, 1), first.FadeOut));
+            window.MouseMove(Top(first.End, -6));
+            Assert.Equal("Fade out", ToolTip.GetTip(timeline));
+            window.MouseDown(Top(first.End, -6), MouseButton.Left);
+            window.MouseMove(Top(first.End - 0.5, -6));
+            window.MouseMove(Top(0, 0));                    // too far: a fade ends where the other begins
+            window.MouseUp(Top(0, 0), MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(first.End - first.Start, first.FadeIn + first.FadeOut, 0.011);
+            Assert.Equal(0.75, first.FadeIn, 0.03);
+            // Lower down the same line is the start itself.
+            window.MouseMove(Place(first.Start));
+            Assert.Equal("Start", ToolTip.GetTip(timeline));
+            Picture(window, "editor-trim-fades", all: true);
             // A closer look at an end. This sound is short, so all of it stays in view.
             RadioButton atEnd = window.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Content as string == "End" && b.IsEffectivelyVisible);
             atEnd.IsChecked = true;
@@ -405,11 +437,43 @@ public sealed class WindowTests : IDisposable
             Click(window, "NoButton");
             await Until(() => model.IsIdle && !model.Dialog.IsOpen);
 
-            // Leaving saves what was typed a moment ago, and says that the station in the list is not that new yet.
+            // A change waits for Save: the button, or Ctrl+S.
+            string file = Path.Combine(station.Folder, "station.json");
+            Button save = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SaveButton");
+            Assert.True(save.IsEffectivelyVisible && !save.IsEffectivelyEnabled);
             station.Genre = "Synth";
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(save.IsEffectivelyEnabled && station.HasUnsavedChanges);
+            Assert.Equal("Not saved", station.SaveText);
+            await Task.Delay(600);
+            Assert.DoesNotContain("Synth", File.ReadAllText(file));
+            Picture(window, "editor-unsaved");
+            Click(window, "SaveButton");
+            Assert.Contains("Synth", File.ReadAllText(file));
+            Assert.Equal((false, "Saved", false), (station.HasUnsavedChanges, station.SaveText, save.IsEffectivelyEnabled));
+            station.Genre = "Synthwave";
+            window.KeyPressQwerty(PhysicalKey.S, RawInputModifiers.Control);
+            Assert.Contains("Synthwave", File.ReadAllText(file));
+
+            // Leaving with a change that is not saved asks first. Cancel stays, Save saves and goes, and then the app says that the
+            // station in the list is not that new yet.
+            station.Genre = "Synth";
+            // The way back lights up whole when the mouse is on it.
+            Button back = window.GetVisualDescendants().OfType<Button>().First(b => AutomationProperties.GetName(b) == "Back" && b.IsEffectivelyVisible);
+            Point onBack = back.TranslatePoint(new Point(back.Bounds.Width / 2, back.Bounds.Height / 2), window)!.Value;
+            window.MouseMove(onBack);
+            Assert.True(back.TranslatePoint(default, window)!.Value.X >= back.FindAncestorOfType<PageHeader>()!.TranslatePoint(default, window)!.Value.X);
+            Picture(window, "editor-back-hover");
             ClickCalled(window, "Back");
+            Assert.True(model.OnEditor && model.Dialog.IsOpen);
+            Assert.Equal(("Save the changes to Night Drive FM?", "Save", "Don't save", "Cancel"), (model.Dialog.Title, model.Dialog.Yes, model.Dialog.Other, model.Dialog.No));
+            Picture(window, "leave-unsaved", all: true);
+            Click(window, "NoButton");
+            Assert.True(model.OnEditor && !model.Dialog.IsOpen && station.HasUnsavedChanges && model.Maker.Station == station);
+            ClickCalled(window, "Back");
+            Click(window, "YesButton");
             Assert.True(model.OnStations && model.Maker.Station == null);
-            Assert.Contains("Synth", File.ReadAllText(Path.Combine(station.Folder, "station.json")));
+            Assert.Contains("\"Synth\"", File.ReadAllText(file));
             Assert.Equal(("Night Drive FM: saved, not built yet", "Open"), (model.Toasts.Current!.Text, model.Toasts.Current.ActionText));
             Assert.Equal((1, 0), (model.Rows.Count, model.Drafts.Count));
             Picture(window, "stations-built");

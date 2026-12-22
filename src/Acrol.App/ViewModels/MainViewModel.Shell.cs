@@ -26,13 +26,17 @@ public sealed partial class MainViewModel
     /// <summary>Windows lets no ordinary program, such as Explorer, drop files on one that runs as administrator.</summary>
     public static bool CannotDrop => Environment.IsPrivilegedProcess;
 
-    [RelayCommand]
-    private void GoTo(Page page) => Show(page, remember: true);
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task GoTo(Page page) => Show(page, remember: true);
 
-    private void Show(Page page, bool remember)
+    /// <returns>False when the player chose to stay, in a station with changes that are not saved.</returns>
+    private async Task<bool> Show(Page page, bool remember)
     {
         if (page == Page.Editor && Maker.Station == null) page = Page.Stations;
-        if (page == Page) return;
+        if (page == Page) return true;
+        // Going to the list closes the station. With nothing to ask this goes on at once.
+        if (page == Page.Stations && !await Maker.MayClose()) return false;
+        if (page == Page) return true;
         if (page != Page.Editor) Maker.Station?.StopPlaying();
         StationEditor? left = page == Page.Stations ? Maker.Station : null;
         if (remember) _history.Push(Page);
@@ -40,6 +44,7 @@ public sealed partial class MainViewModel
         Page = page;
         if (left != null) Leave(left);
         OnPropertyChanged(nameof(CanGoBack));
+        return true;
     }
 
     /// <summary>Closes the station that was being edited. Its changes are saved, but a change is in the game only once the station is built.</summary>
@@ -51,26 +56,26 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Goes to where the player was before. A station that was closed since is skipped.</summary>
-    [RelayCommand]
-    private void Back()
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task Back()
     {
         while (_history.TryPop(out Page page))
         {
             if (page == Page || page == Page.Editor && Maker.Station == null) continue;
-            Show(page, remember: false);
+            if (!await Show(page, remember: false)) _history.Push(page);       // stayed: the way back is still there
             break;
         }
         OnPropertyChanged(nameof(CanGoBack));
     }
 
     /// <summary>From a station to the list it is in.</summary>
-    [RelayCommand]
-    private void Up() => GoTo(Page.Stations);
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task Up() => GoTo(Page.Stations);
 
     private void StationOpened()
     {
-        if (Maker.Station != null) Show(Page.Editor, remember: true);
-        else if (OnEditor) Show(Page.Stations, remember: false);
+        if (Maker.Station != null) _ = Show(Page.Editor, remember: true);
+        else if (OnEditor) _ = Show(Page.Stations, remember: false);
     }
 
     // The list: stations in the stations folder and in the game, then those that are only being made.
@@ -138,6 +143,20 @@ public sealed partial class MainViewModel
             _settings.Theme = theme;
             _settings.Save();
             _platform.SetTheme(theme);
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Whether a station being made is saved at every change. Without it the station has a Save button.</summary>
+    public bool AutoSave
+    {
+        get => _settings.AutoSave;
+        set
+        {
+            if (value == _settings.AutoSave) return;
+            _settings.AutoSave = value;
+            _settings.Save();
+            Maker.Station?.AutoSaveChanged();
             OnPropertyChanged();
         }
     }

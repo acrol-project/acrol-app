@@ -25,6 +25,37 @@ public sealed partial class MakerViewModel(IPlatform platform, Dialog dialog, To
 
     public Dialog Dialog => dialog;
     internal IPlatform Platform => platform;
+
+    /// <summary>Whether every change to a station is saved by itself.</summary>
+    internal bool AutoSaves => settings.AutoSave;
+
+    /// <summary>
+    /// Before the open station is closed. Its changes are saved when that is the setting; otherwise the player says what becomes of them.
+    /// </summary>
+    /// <returns>False to stay in the station.</returns>
+    public async Task<bool> MayClose()
+    {
+        if (Station is not { IsSaved: false } station) return true;
+        if (settings.AutoSave)
+        {
+            station.Save();
+            return true;
+        }
+        if (dialog.IsOpen) return false;
+        station.StopPlaying();
+        switch (await dialog.Choose($"Save the changes to {station.Heading}?", "Changes you do not save are lost.", "Save", "Don't save"))
+        {
+            case true:
+                if (station.Save()) return true;
+                await dialog.Tell("The station was not saved", station.SaveText);
+                return false;
+            case false:
+                station.GiveUp();
+                return true;
+            default:
+                return false;
+        }
+    }
     private Ffmpeg? _ffmpeg;
 
     /// <summary>Why ffmpeg cannot be used, or null.</summary>
@@ -218,7 +249,7 @@ public sealed partial class MakerViewModel(IPlatform platform, Dialog dialog, To
     [RelayCommand(CanExecute = nameof(CanCreate))]
     private async Task Create()
     {
-        if (dialog.IsOpen) return;
+        if (dialog.IsOpen || !await MayClose()) return;
         StationProject project;
         try { project = StationProject.Create(projects, NewName); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -235,7 +266,7 @@ public sealed partial class MakerViewModel(IPlatform platform, Dialog dialog, To
 
     public async Task OpenStation(string folder)
     {
-        if (dialog.IsOpen) return;
+        if (dialog.IsOpen || !await MayClose()) return;
         folder = Path.GetFullPath(folder);
         (StationProject? project, string? problem) = await Task.Run(() => StationProject.Open(folder));
         if (project == null) await dialog.Tell("This station cannot be opened", problem!);

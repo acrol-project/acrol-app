@@ -10,30 +10,33 @@ namespace Acrol.App.Design;
 
 /// <summary>
 /// A sound drawn along its length. The part that plays lies between two handles to drag, and is drawn as it will sound: lower where
-/// it fades. A click in it asks to listen from there. Times are in seconds. Its look is in Controls/Timeline.axaml.
+/// it fades. Each fade has a handle of its own, a corner at the top. A click in the part that plays asks to listen from there.
+/// Times are in seconds. Its look is in Controls/Timeline.axaml.
 /// </summary>
-/// <remarks>Only for the mouse: give the same start and end a <see cref="StepBox"/> each, for the keyboard.</remarks>
+/// <remarks>Only for the mouse: give the same four values a <see cref="StepBox"/> each, for the keyboard.</remarks>
 public sealed class Timeline : TemplatedControl
 {
     /// <summary>The part that plays is never dragged shorter than this.</summary>
     public const double Shortest = 0.5;
 
-    private const double Reach = 9, GripWidth = 6, GripHeight = 24, Inset = 4;
+    private const double Reach = 9, GripWidth = 8, GripHeight = 32, Inset = 4, Corner = 12, Slack = 5;
+    private static readonly Cursor Sideways = new(StandardCursorType.SizeWestEast), Pointing = new(StandardCursorType.Hand);
 
     public static readonly StyledProperty<IReadOnlyList<float>?> PeaksProperty = AvaloniaProperty.Register<Timeline, IReadOnlyList<float>?>(nameof(Peaks));
     public static readonly StyledProperty<double> LengthProperty = AvaloniaProperty.Register<Timeline, double>(nameof(Length));
     public static readonly StyledProperty<double> StartProperty = AvaloniaProperty.Register<Timeline, double>(nameof(Start), defaultBindingMode: BindingMode.TwoWay);
     public static readonly StyledProperty<double> EndProperty = AvaloniaProperty.Register<Timeline, double>(nameof(End), defaultBindingMode: BindingMode.TwoWay);
-    public static readonly StyledProperty<double> FadeInProperty = AvaloniaProperty.Register<Timeline, double>(nameof(FadeIn));
-    public static readonly StyledProperty<double> FadeOutProperty = AvaloniaProperty.Register<Timeline, double>(nameof(FadeOut));
+    public static readonly StyledProperty<double> FadeInProperty = AvaloniaProperty.Register<Timeline, double>(nameof(FadeIn), defaultBindingMode: BindingMode.TwoWay);
+    public static readonly StyledProperty<double> FadeOutProperty = AvaloniaProperty.Register<Timeline, double>(nameof(FadeOut), defaultBindingMode: BindingMode.TwoWay);
     public static readonly StyledProperty<double> PositionProperty = AvaloniaProperty.Register<Timeline, double>(nameof(Position), double.NaN);
     public static readonly StyledProperty<double> ViewStartProperty = AvaloniaProperty.Register<Timeline, double>(nameof(ViewStart));
     public static readonly StyledProperty<double> ViewEndProperty = AvaloniaProperty.Register<Timeline, double>(nameof(ViewEnd));
     public static readonly StyledProperty<ICommand?> SeekCommandProperty = AvaloniaProperty.Register<Timeline, ICommand?>(nameof(SeekCommand));
     public static readonly StyledProperty<IBrush?> RestBrushProperty = AvaloniaProperty.Register<Timeline, IBrush?>(nameof(RestBrush));
 
-    private enum Grip { None, Start, End }
+    private enum Grip { None, Start, End, FadeIn, FadeOut }
     private Grip _held;
+    private double _offset;
     private float _loudest;
 
     static Timeline()
@@ -139,35 +142,77 @@ public sealed class Timeline : TemplatedControl
             context.DrawRectangle(line, null, new RoundedRect(new Rect(x + side, middle - GripHeight / 2, GripWidth, GripHeight), 2));
         }
 
+        // The handles of the fades: a corner at the top, where each fade meets the full sound. With no fade it sits in the corner
+        // of the part that plays, to be pulled out of it.
+        var edge = new Pen(Background, 1);
+        foreach ((double x, double to) in ((double, double)[])[(X(Start + FadeIn), Corner), (X(End - FadeOut), -Corner)])
+        {
+            if (x < -Corner || x > size.Width + Corner) continue;
+            var corner = new StreamGeometry();
+            using (StreamGeometryContext shape = corner.Open())
+            {
+                shape.BeginFigure(new Point(x, 0), isFilled: true);
+                shape.LineTo(new Point(x + to, 0));
+                shape.LineTo(new Point(x, Corner));
+                shape.EndFigure(isClosed: true);
+            }
+            context.DrawGeometry(line, edge, corner);
+        }
+
         if (double.IsFinite(Position) && X(Position) is >= 0 and var head && head <= size.Width)
             context.DrawLine(new Pen(line, 1), new Point(head, 0), new Point(head, size.Height));
     }
 
-    private Grip Near(double x)
+    /// <summary>What is under the mouse: a fade's corner at the top first, then the line of the start or the end.</summary>
+    private Grip Near(Point at)
     {
-        double start = Math.Abs(x - X(Start)), end = Math.Abs(x - X(End));
+        double fadeIn = X(Start + FadeIn), fadeOut = X(End - FadeOut);
+        bool top = at.Y <= Corner + Slack, onIn = top && at.X >= fadeIn - Slack && at.X <= fadeIn + Corner + Slack, onOut = top && at.X >= fadeOut - Corner - Slack && at.X <= fadeOut + Slack;
+        // Where the two corners touch, the nearer one; each lies on its own side of where they meet.
+        if (onIn && onOut) return Math.Abs(at.X - (fadeIn + Corner / 2)) <= Math.Abs(at.X - (fadeOut - Corner / 2)) ? Grip.FadeIn : Grip.FadeOut;
+        if (onIn) return Grip.FadeIn;
+        if (onOut) return Grip.FadeOut;
+        double start = Math.Abs(at.X - X(Start)), end = Math.Abs(at.X - X(End));
         // Where the two are on top of each other, the side the mouse is on decides.
-        return Math.Min(start, end) > Reach ? Grip.None : start < end || (start == end && x < X(Start)) ? Grip.Start : Grip.End;
+        return Math.Min(start, end) > Reach ? Grip.None : start < end || (start == end && at.X < X(Start)) ? Grip.Start : Grip.End;
     }
+
+    /// <summary>Where the thing that is held lies, for the mouse to keep the place it took it by.</summary>
+    private double Held(Grip grip) => grip switch { Grip.Start => X(Start), Grip.End => X(End), Grip.FadeIn => X(Start + FadeIn), Grip.FadeOut => X(End - FadeOut), _ => 0 };
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Length <= 0) return;
-        double x = e.GetPosition(this).X;
-        _held = Near(x);
-        if (_held != Grip.None) e.Pointer.Capture(this);
-        else if (TimeAt(x) is var time && time >= Start && time < End && SeekCommand?.CanExecute(time) == true) SeekCommand.Execute(time);
+        Point at = e.GetPosition(this);
+        _held = Near(at);
+        if (_held != Grip.None)
+        {
+            _offset = at.X - Held(_held);
+            e.Pointer.Capture(this);
+        }
+        else if (TimeAt(at.X) is var time && time >= Start && time < End && SeekCommand?.CanExecute(time) == true) SeekCommand.Execute(time);
         e.Handled = true;
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        double x = e.GetPosition(this).X, time = Math.Round(TimeAt(x), 2);
+        Point at = e.GetPosition(this);
+        if (_held == Grip.None)
+        {
+            Grip near = Near(at);
+            double under = TimeAt(at.X);
+            Cursor = near != Grip.None ? Sideways : under >= Start && under < End && SeekCommand != null ? Pointing : null;
+            string? name = near switch { Grip.Start => "Start", Grip.End => "End", Grip.FadeIn => "Fade in", Grip.FadeOut => "Fade out", _ => null };
+            if (!Equals(ToolTip.GetTip(this), name)) ToolTip.SetTip(this, name);
+            return;
+        }
+        double time = Math.Round(TimeAt(at.X - _offset), 2), room = Math.Max(0, End - Start);
         if (_held == Grip.Start) SetCurrentValue(StartProperty, Math.Clamp(time, 0, Math.Max(0, End - Shortest)));
         else if (_held == Grip.End) SetCurrentValue(EndProperty, Math.Clamp(time, Math.Min(Length, Start + Shortest), Length));
-        else Cursor = Near(x) != Grip.None ? new Cursor(StandardCursorType.SizeWestEast) : time >= Start && time < End && SeekCommand != null ? new Cursor(StandardCursorType.Hand) : null;
+        else if (_held == Grip.FadeIn) SetCurrentValue(FadeInProperty, Math.Round(Math.Clamp(time - Start, 0, Math.Max(0, room - FadeOut)), 2));
+        else SetCurrentValue(FadeOutProperty, Math.Round(Math.Clamp(End - time, 0, Math.Max(0, room - FadeIn)), 2));
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)

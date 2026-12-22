@@ -14,6 +14,10 @@ public sealed partial class Dialog : ObservableObject
     [ObservableProperty] private string _text = "";
     [ObservableProperty] private string? _yes;
     [ObservableProperty] private string? _no;
+
+    /// <summary>A second thing to do, between the yes and the no: "Don't save".</summary>
+    [ObservableProperty] private string? _other;
+    private bool _tookOther;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasChanges))]
     private IReadOnlyList<PlannedChange> _changes = [];
@@ -68,6 +72,7 @@ public sealed partial class Dialog : ObservableObject
     {
         (NeedsPermission, IsDanger, ChangesTitle, Notes, ShowsChanges) = (needsPermission, danger, changesTitle ?? "", notes ?? [], false);
         (Title, Text, Yes, No, Changes, Warnings, IsWaiting, Stop) = (title, text, yes, no, changes ?? [], warnings ?? [], false, null);
+        (Other, _tookOther) = (null, false);
         _answer = new TaskCompletionSource<bool>();
         IsOpen = true;
         bool result = await _answer.Task;
@@ -78,10 +83,21 @@ public sealed partial class Dialog : ObservableObject
 
     public Task Tell(string title, string text) => Ask(title, text, "OK", null);
 
+    /// <summary>Shows a question with two things to do and a way out.</summary>
+    /// <returns>True for the first, false for the other, null for neither.</returns>
+    public async Task<bool?> Choose(string title, string text, string yes, string other, string no = "Cancel")
+    {
+        Task<bool> answer = Ask(title, text, yes, no);
+        Other = other;
+        bool took = await answer;
+        Other = null;
+        return took ? true : _tookOther ? false : null;
+    }
+
     public void Wait(string title, string text, double progress, Action? stop = null)
     {
         (Title, Text, Yes, No, Changes, Warnings, IsWaiting, Progress, Stop) = (title, text, null, null, [], [], true, progress, stop);
-        (IsDanger, Notes) = (false, []);
+        (IsDanger, Notes, Other) = (false, [], null);
         IsOpen = true;
     }
 
@@ -96,4 +112,11 @@ public sealed partial class Dialog : ObservableObject
     [RelayCommand] private void Accept() => _answer?.TrySetResult(true);
     [RelayCommand] private void StopWaiting() => Stop?.Invoke();
     [RelayCommand] private void Refuse() => _answer?.TrySetResult(false);
+
+    [RelayCommand]
+    private void TakeOther()
+    {
+        _tookOther = true;
+        _answer?.TrySetResult(false);
+    }
 }

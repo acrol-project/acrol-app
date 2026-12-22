@@ -232,9 +232,9 @@ public sealed partial class SoundRow : ObservableObject
     {
         if (CanShape)
         {
-            double fade = Math.Round(Math.Clamp(seconds, 0, LongestFade), 1);
-            if (fade > room) fade = Math.Max(0, Math.Floor(room * 10 + 1e-6) / 10);
-            int ms = (int)Math.Round(fade * 10) * 100;
+            double fade = Math.Round(Math.Clamp(seconds, 0, LongestFade), 2);
+            if (fade > room) fade = Math.Max(0, Math.Floor(room * 100 + 1e-6) / 100);
+            int ms = (int)Math.Round(fade * 100) * 10;
             if (((int?)Json[field] ?? 0) != ms)
             {
                 if (ms == 0) Json.Remove(field);
@@ -248,12 +248,12 @@ public sealed partial class SoundRow : ObservableObject
     /// <summary>After the sound got shorter: its fades may no longer fit. The fade-out gives way first, as in the build.</summary>
     private void FitFades()
     {
-        double length = Math.Floor((End - Start) * 10 + 1e-6) / 10, fadeIn = Math.Min(Fade("fadeInMs"), length), fadeOut = Math.Min(Fade("fadeOutMs"), length - fadeIn);
+        double length = Math.Floor((End - Start) * 100 + 1e-6) / 100, fadeIn = Math.Min(Fade("fadeInMs"), length), fadeOut = Math.Min(Fade("fadeOutMs"), length - fadeIn);
         foreach ((string field, double fade) in ((string, double)[])[("fadeInMs", fadeIn), ("fadeOutMs", fadeOut)])
         {
             if (Fade(field) <= fade) continue;
             if (fade <= 0) Json.Remove(field);
-            else Json[field] = (int)Math.Round(fade * 10) * 100;
+            else Json[field] = (int)Math.Round(fade * 100) * 10;
         }
     }
 
@@ -267,8 +267,8 @@ public sealed partial class SoundRow : ObservableObject
 
     public string StartText => Clock(Start);
     public string EndText => Clock(End);
-    public string FadeInText => FadeIn.ToString("0.0", CultureInfo.InvariantCulture);
-    public string FadeOutText => FadeOut.ToString("0.0", CultureInfo.InvariantCulture);
+    public string FadeInText => FadeIn.ToString("0.0#", CultureInfo.InvariantCulture);
+    public string FadeOutText => FadeOut.ToString("0.0#", CultureInfo.InvariantCulture);
     public string StartHint => Json["trimStartMs"] == null ? "Automatic" : "Set by you";
     public string EndHint => Json["trimEndMs"] == null ? "Automatic" : "Set by you";
     public string PlaysText => $"Plays {Clock(End - Start)} of {Clock(FileSeconds)}";
@@ -298,10 +298,11 @@ public sealed partial class SoundRow : ObservableObject
     }
 
     /// <summary>Plays from a moment of the sound.</summary>
-    [RelayCommand] private Task Seek(double time) => _owner.Play(this, time);
+    /// <remarks>Not a task of its own: one that lasts as long as the sound plays would refuse the next click until then.</remarks>
+    [RelayCommand] private void Seek(double time) => _ = _owner.Play(this, time);
 
     /// <summary>Plays the last seconds, to hear how it ends.</summary>
-    [RelayCommand] private Task PlayEnd() => _owner.Play(this, EndingStart);
+    [RelayCommand] private void PlayEnd() => _ = _owner.Play(this, EndingStart);
 
     /// <summary>The part that plays, as the player needs it.</summary>
     internal Listening.Cut Cut => new(Start, End, FadeIn, FadeOut);

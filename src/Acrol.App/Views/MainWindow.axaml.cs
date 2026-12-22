@@ -1,10 +1,12 @@
 using System.ComponentModel;
 using Acrol.App.ViewModels;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace Acrol.App.Views;
 
@@ -32,6 +34,14 @@ public sealed partial class MainWindow : Window
         // Alt+Left and the back key go back, and so does the back button of a mouse, as in a browser.
         AddHandler(KeyDownEvent, (_, e) =>
         {
+            // Ctrl+S saves the station that is open. What is being typed into a box of its own counts first.
+            if (e.Key == Key.S && e.KeyModifiers == KeyModifiers.Control && Model is { Dialog.IsOpen: false, OnEditor: true, Maker.Station: { } station })
+            {
+                (FocusManager?.GetFocusedElement() as Visual)?.FindAncestorOfType<Design.StepBox>()?.Commit();
+                station.SaveChangesCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
             if ((e.Key == Key.Left && e.KeyModifiers == KeyModifiers.Alt || e.Key == Key.BrowserBack) && Model is { Dialog.IsOpen: false } model)
             {
                 model.BackCommand.Execute(null);
@@ -49,7 +59,19 @@ public sealed partial class MainWindow : Window
             await model.Refresh();
             await model.Maker.Look();
         };
-        Closing += (_, e) => e.Cancel = Model?.IsChangingGame == true;
+        Closing += async (_, e) =>
+        {
+            if (Model is not { } model || _mayClose) return;
+            if (model.IsChangingGame) e.Cancel = true;
+            else if (model.Maker.Station is { HasUnsavedChanges: true } && !model.Maker.AutoSaves)
+            {
+                // The question takes longer than Windows waits: the window stays, and closes again once it is answered.
+                e.Cancel = true;
+                if (!await model.Maker.MayClose()) return;
+                _mayClose = true;
+                Close();
+            }
+        };
         Closed += (_, _) =>
         {
             Model?.Dialog.Stop?.Invoke();
@@ -58,6 +80,7 @@ public sealed partial class MainWindow : Window
         };
     }
 
+    private bool _mayClose;
     private MainViewModel? Model => DataContext as MainViewModel;
 
     protected override void OnDataContextChanged(EventArgs e)

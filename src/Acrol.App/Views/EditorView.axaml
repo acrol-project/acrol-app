@@ -216,7 +216,7 @@
                                 <StackPanel Spacing="8">
                                   <TextBlock Classes="muted" Text="Reading the sound" IsVisible="{Binding IsReading}" />
                                   <StackPanel Spacing="8" IsVisible="{Binding CanTrim}">
-                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Drag the two handles, or type the times. Click in the sound to listen from there." />
+                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Drag the handles at the sides for the start and the end, and the corners at the top for the fades. Or type the times. Click in the sound to listen from there." />
                                     <d:Timeline Peaks="{Binding Peaks}" Length="{Binding FileSeconds}" Start="{Binding Start}" End="{Binding End}" FadeIn="{Binding FadeIn}" FadeOut="{Binding FadeOut}"
                                                 Position="{Binding Position}" ViewStart="{Binding ViewStart}" ViewEnd="{Binding ViewEnd}" SeekCommand="{Binding SeekCommand}" />
                                     <!-- What the drawing shows: all of the sound, or a few seconds around an end, where a pixel is a small step. -->
@@ -237,10 +237,10 @@
                                       <d:Field Label="End" Hint="{Binding EndHint}" Help="Where the sound ends. While it says Automatic, the silence after the sound is cut for you. A song that ends suddenly at the place you chose sounds better with a fade out.">
                                         <d:StepBox Width="124" Label="End" Text="{Binding EndText}" CommitCommand="{Binding SetEndCommand}" LessCommand="{Binding EndEarlierCommand}" MoreCommand="{Binding EndLaterCommand}" LessHint="0.1 s earlier" MoreHint="0.1 s later" />
                                       </d:Field>
-                                      <d:Field Label="Fade in" Hint="Seconds" Help="How long the sound takes to rise from silence, from its start. 0 for none. Tenths of a second count: 1.5.">
+                                      <d:Field Label="Fade in" Hint="Seconds" Help="How long the sound takes to rise from silence, from its start. 0 for none. Hundredths of a second count: 1.25.">
                                         <d:StepBox Width="96" Label="Fade in, in seconds" Text="{Binding FadeInText}" CommitCommand="{Binding SetFadeInCommand}" LessCommand="{Binding FadeInShorterCommand}" MoreCommand="{Binding FadeInLongerCommand}" LessHint="0.5 s shorter" MoreHint="0.5 s longer" />
                                       </d:Field>
-                                      <d:Field Label="Fade out" Hint="Seconds" Help="How long the sound takes to fall to silence, up to its end. 0 for none. Tenths of a second count: 2.5.">
+                                      <d:Field Label="Fade out" Hint="Seconds" Help="How long the sound takes to fall to silence, up to its end. 0 for none. Hundredths of a second count: 2.75.">
                                         <d:StepBox Width="96" Label="Fade out, in seconds" Text="{Binding FadeOutText}" CommitCommand="{Binding SetFadeOutCommand}" LessCommand="{Binding FadeOutShorterCommand}" MoreCommand="{Binding FadeOutLongerCommand}" LessHint="0.5 s shorter" MoreHint="0.5 s longer" />
                                       </d:Field>
                                     </WrapPanel>
@@ -330,6 +330,8 @@
           </StackPanel>
         </Panel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
+          <Button Name="SaveButton" d:Ui.Icon="{DynamicResource Icon.Save}" Content="Save" ToolTip.Tip="Save the changes (Ctrl+S)" Command="{Binding Maker.Station.SaveChangesCommand}"
+                  IsVisible="{Binding Maker.Station.ShowsSave, FallbackValue=False}" />
           <Button Name="BuildButton" Classes="primary" d:Ui.Icon="{DynamicResource Icon.Build}" Content="{Binding Maker.Station.BuildText}" Command="{Binding Maker.Station.BuildCommand}"
                   IsEnabled="{Binding Maker.Station.IsReady, FallbackValue=False}" IsVisible="{Binding !Maker.Station.IsBuilt, FallbackValue=True}" />
           <Button Name="EditorUpdateButton" Classes="primary" d:Ui.Icon="{DynamicResource Icon.Update}" Content="{Binding UpdateText}" Command="{Binding UpdateCommand}" IsEnabled="{Binding IsIdle}">

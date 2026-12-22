@@ -146,19 +146,21 @@ A value that is typed, with a step at each side: a time, a length in seconds. It
 A sound drawn along its length, to choose the part of it that plays.
 
 - `Peaks` (the highest level of each hundredth of a second, from 0 to 1) and `Length` in seconds are the sound. `Timeline.Sample` is a made-up one, for the gallery.
-- `Start` and `End` are the two handles, bound both ways. What is outside them is drawn in grey. They keep half a second between them.
-- `FadeIn` and `FadeOut`, in seconds, show as slopes, and the drawing gets lower with them.
+- `Start` and `End` are the two handles at the sides, each a line with a grip in its middle, bound both ways. What is outside them is drawn in grey. They keep half a second between them.
+- `FadeIn` and `FadeOut`, in seconds, bound both ways, show as slopes, and the drawing gets lower with them. Each has a handle of its own: a small corner at the top, where the fade meets the full sound. With no fade it sits in the corner of the part that plays, to be pulled out of it. A fade ends where the other begins.
+- Pointing at a handle names it: Start, End, Fade in, Fade out.
 - `ViewStart` and `ViewEnd` choose the stretch that is shown: all of it, or a few seconds, where a drag is finer.
 - `Position` draws a line where the sound plays; not a number when it does not play.
 - `SeekCommand` gets the time of a click between the handles.
 
-The handles are for the mouse. Give every Timeline the same values as `StepBox`es next to it, as the editor does: that is how the keyboard and a screen reader set them, and how anyone sets them exactly.
+The handles are for the mouse. Give every Timeline the same four values as `StepBox`es next to it, as the editor does: that is how the keyboard and a screen reader set them, and how anyone sets them exactly.
 
 `d:Ui.Reveal`, on any control, scrolls it into view when it turns true: for a part that opens under what was clicked, as this one does.
 
 ### Dialog and toast
 
 - **Dialog** (`Border.dialog` over `Border.veil`): only for a decision that cannot be undone, for waiting, and for a result that must be read. The title is the question ("Remove Night Drive FM?"), the text one sentence of consequence, the buttons say what they do ("Remove", "Cancel"), the confirming one at the right.
+- A question with two things to do and a way out (`Dialog.Choose`) has a third button between the two: "Save the changes to Night Drive FM?" with **Cancel**, **Don't save**, **Save**. Esc is the way out.
 - **Toast** (`Border.toast`): what just happened, with **Undo** when it can be undone. Prefer a toast with Undo to a question. It leaves by itself after 8 seconds, and when the page is left.
 - In a dialog, what must be known is an `InfoBar` (Story Mode), what is good to know a quiet line with an icon (the question from Windows), and a long list is folded behind **Show** with its count as the title ("3 files will be written").
 

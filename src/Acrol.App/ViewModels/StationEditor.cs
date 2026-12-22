@@ -12,7 +12,9 @@ using SkiaSharp;
 
 namespace Acrol.App.ViewModels;
 
-/// <summary>The station being made. Every change is saved a moment later.</summary>
+/// <summary>
+/// The station being made. Its changes are saved when the player says so, or a moment after each one when the app is set to do that.
+/// </summary>
 public sealed partial class StationEditor : ObservableObject, IDisposable
 {
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(400);
@@ -20,6 +22,8 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     private readonly StationProject _project;
     private readonly CancellationTokenSource _closed = new();
     private readonly Dictionary<string, byte[]> _pictures = [];     // not written yet, by file
+    private readonly List<string> _copied = [];                    // sound files put in the folder since it was saved
+    private bool _unbuiltWhenSaved;
     private int _changes;
     private SKBitmap? _logoSource, _iconSource;
     private string? _logoFile, _smallFile, _iconFile;       // written by this app since the station was opened; others are never overwritten
@@ -114,7 +118,35 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     /// <summary>The length that a finished sound came with. Nothing for the player's own files, which are measured.</summary>
     private static TimeSpan Built(JObject entry) =>
         entry["durationMs"] is JValue { Type: JTokenType.Integer } ms && (long)ms is > 0 and < int.MaxValue ? TimeSpan.FromMilliseconds((long)ms) : default;
-    internal bool IsSaved { get; private set; } = true;
+    /// <summary>Whether the folder holds what the screen shows.</summary>
+    internal bool IsSaved
+    {
+        get => _isSaved;
+        private set
+        {
+            if (_isSaved == value) return;
+            _isSaved = value;
+            OnPropertyChanged(nameof(HasUnsavedChanges));
+            SaveChangesCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    private bool _isSaved = true;
+
+    public bool HasUnsavedChanges => !IsSaved;
+
+    /// <summary>Whether there is a Save button: not when every change is saved by itself.</summary>
+    public bool ShowsSave => !_maker.AutoSaves;
+
+    /// <summary>The setting changed. What waited for a Save is saved when saving became automatic.</summary>
+    internal void AutoSaveChanged()
+    {
+        OnPropertyChanged(nameof(ShowsSave));
+        if (_maker.AutoSaves && !IsSaved) _ = Flush();
+    }
+
+    [RelayCommand(CanExecute = nameof(HasUnsavedChanges))]
+    private Task SaveChanges() => Flush();
     internal StationProject Project => _project;
 
     // Details. An empty box takes the field out of the file.
@@ -209,11 +241,14 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         IsSaved = false;
         HasUnbuiltChanges = true;
         IsBuilt = false;
-        SaveText = "Saving";
+        SaveText = _maker.AutoSaves ? "Saving" : "Not saved";
         try { await Task.Delay(SaveDelay, _closed.Token); }
         catch (OperationCanceledException) { return; }
-        if (change == _changes) await Flush();
+        if (change == _changes) await Settle();
     }
+
+    /// <summary>After a change: saved and checked, or only checked when saving waits for the player.</summary>
+    private Task Settle() => _maker.AutoSaves ? Flush() : Check();
 
     /// <summary>Saves now.</summary>
     /// <returns>Whether the folder holds what the screen shows.</returns>
@@ -225,6 +260,8 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
             foreach ((string file, byte[] data) in _pictures) File.WriteAllBytes(_project.FullPath(file), data);
             _pictures.Clear();
             _project.Save();
+            _copied.Clear();
+            _unbuiltWhenSaved = HasUnbuiltChanges;
             IsSaved = true;
             SaveText = "Saved";
         }
@@ -238,10 +275,41 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     /// <summary>Saves now, and checks the station.</summary>
     public async Task Flush()
     {
-        if (!Save()) return;
+        if (Save()) await Check();
+    }
+
+    /// <summary>Checks the station as the screen shows it, saved or not.</summary>
+    public async Task Check()
+    {
         int change = _changes;
-        IReadOnlyList<Diagnostic> found = (await Task.Run(() => PackLoader.Load(Folder))).Diagnostics;
+        (string text, var pictures) = (_project.Text, new Dictionary<string, byte[]>(_pictures));
+        IReadOnlyList<Diagnostic> found = (await Task.Run(() =>
+        {
+            try
+            {
+                using var files = new UnsavedFiles(Folder, text, pictures);
+                return PackLoader.Load(files);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return PackLoader.Load(Folder); }      // the folder is gone: said as the loader says it
+        })).Diagnostics;
         if (change == _changes) ShowProblems(found);
+    }
+
+    /// <summary>
+    /// Gives up what was changed since the station was saved, for closing it. The sound files that were put in its folder for those
+    /// changes are taken out again; the station file was never touched.
+    /// </summary>
+    internal void GiveUp()
+    {
+        if (IsSaved) return;
+        _pictures.Clear();
+        foreach (string file in _copied)
+        {
+            try { File.Delete(_project.FullPath(file)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }      // it stays in the folder, unused
+        }
+        _copied.Clear();
+        (HasUnbuiltChanges, IsSaved, SaveText) = (_unbuiltWhenSaved, true, "");
     }
 
     private void ShowProblems(IReadOnlyList<Diagnostic> found)
@@ -614,7 +682,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         list.CountChanged();
         OnPropertyChanged(nameof(CanRemoveAll));
         Changed();
-        await Flush();
+        await Settle();
         if (failed.Count > 0) await _maker.Dialog.Ask("Some files could not be added", "The others are in the station.", "OK", null, warnings: failed);
     }
 
@@ -640,6 +708,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
                 File.Delete(target);
                 throw;
             }
+            _copied.Add(file);
         }
 
         SongLabels labels = SongLabels.From(source, info.Tags);

@@ -109,9 +109,12 @@ public sealed class StationProject
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
+    /// <summary>The station file as saving would write it.</summary>
+    public string Text => Json.ToString(Formatting.Indented) + "\n";
+
     public void Save()
     {
-        string text = Json.ToString(Formatting.Indented) + "\n", partial = ManifestFile + ".partial";
+        string text = Text, partial = ManifestFile + ".partial";
         if (text == _text) return;
         File.WriteAllText(partial, text);
         File.Move(partial, ManifestFile, overwrite: true);

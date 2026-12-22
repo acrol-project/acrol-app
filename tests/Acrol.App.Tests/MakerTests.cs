@@ -352,10 +352,93 @@ public sealed class MakerTests : IDisposable
         for (int i = 0; i < 1000 && _platform.Playing == null; i++) await Task.Delay(10);
         played = _platform.Playing!;
         Assert.True(File.Exists(played));
+        Assert.True(station.Save());
         model.GoToCommand.Execute(Page.Stations);
         await second;
         Assert.Null(_platform.Playing);
         Assert.False(File.Exists(played));      // nothing is left behind when the station is closed
+    }
+
+    [FfmpegFact]
+    public async Task Changes_wait_for_Save_unless_the_app_is_set_to_save_them()
+    {
+        MainViewModel model = await Start();
+        StationEditor station = await Create(model, "Save FM");
+        string file = Path.Combine(station.Folder, "station.json"), folder = station.Folder;
+        Assert.Equal((false, true, false), (model.AutoSave, station.ShowsSave, station.HasUnsavedChanges));
+        Assert.False(station.SaveChangesCommand.CanExecute(null));
+
+        // A change shows at once in what is left to do, and is in the file only after Save.
+        station.Genre = "Pop";
+        await model.Drop([Samples.Picture(Music, "cover.png", 600, 600, SKColors.Navy, SKColors.Gold)]);
+        await station.Add(station.Lists[0], [Samples.Sound(Music, "a.mp3", "A", "A")]);
+        for (int i = 0; i < 300 && station.Problems.Count > 0; i++) await Task.Delay(10);
+        Assert.Empty(station.Problems);
+        Assert.True(station.IsReady && station.HasUnsavedChanges);
+        Assert.Equal("Not saved", station.SaveText);
+        Assert.DoesNotContain("Pop", File.ReadAllText(file));
+        Assert.False(File.Exists(Path.Combine(folder, "logo.png")));
+        string song = station.Project.FullPath(station.Lists[0].Rows[0].File);
+        Assert.True(File.Exists(song));
+
+        // Leaving asks. Cancel stays.
+        Task leaving = model.GoToCommand.ExecuteAsync(Page.Stations);
+        Assert.True(model.Dialog.IsOpen);
+        Assert.Equal(("Save the changes to Save FM?", "Save", "Don't save", "Cancel"), (model.Dialog.Title, model.Dialog.Yes, model.Dialog.Other, model.Dialog.No));
+        model.Dialog.RefuseCommand.Execute(null);
+        await leaving;
+        Assert.Equal((Page.Editor, station, true), (model.Page, model.Maker.Station, station.HasUnsavedChanges));
+        // Don't save goes, and leaves the folder as it was saved last: the song that came with the changes is taken out again.
+        leaving = model.BackCommand.ExecuteAsync(null);
+        if (!model.Dialog.IsOpen) leaving = model.UpCommand.ExecuteAsync(null);
+        Assert.True(model.Dialog.IsOpen);
+        model.Dialog.TakeOtherCommand.Execute(null);
+        await leaving;
+        Assert.Equal((Page.Stations, null), (model.Page, model.Maker.Station));
+        Assert.DoesNotContain("Pop", File.ReadAllText(file));
+        Assert.False(File.Exists(song) || File.Exists(Path.Combine(folder, "logo.png")));
+        Assert.Null(model.Toasts.Current);
+
+        // Save keeps it, and then nothing is asked. Opening another station asks too.
+        await model.Maker.OpenStation(folder);
+        station = model.Maker.Station!;
+        station.Genre = "Rock";
+        await model.Drop([Samples.Picture(Music, "cover.png", 600, 600, SKColors.Navy, SKColors.Gold)]);
+        await station.Add(station.Lists[0], [Samples.Sound(Music, "a.mp3", "A", "A")]);
+        Assert.True(station.SaveChangesCommand.CanExecute(null));
+        await station.SaveChangesCommand.ExecuteAsync(null);
+        Assert.Equal((false, "Saved"), (station.HasUnsavedChanges, station.SaveText));
+        Assert.Contains("Rock", File.ReadAllText(file));
+        Assert.True(File.Exists(song) && File.Exists(Path.Combine(folder, "logo.png")));
+        station.Genre = "Jazz";
+        Task other = Create(model, "Other FM");
+        Assert.True(model.Dialog.IsOpen);
+        model.Dialog.AcceptCommand.Execute(null);       // Save
+        await other;
+        Assert.Contains("Jazz", File.ReadAllText(file));
+        Assert.Equal("Other FM", model.Maker.Station!.Name);
+        Assert.True(File.Exists(song));
+        await model.GoToCommand.ExecuteAsync(Page.Stations);
+        Assert.Equal((Page.Stations, false), (model.Page, model.Dialog.IsOpen));
+
+        // Set to save by itself: no button, no question. What waited is saved when the setting is turned on.
+        await model.Maker.OpenStation(folder);
+        station = model.Maker.Station!;
+        station.Genre = "Soul";
+        model.AutoSave = true;
+        Assert.Equal((true, false, false), (AppSettings.Load(Path.Combine(_root, "app.json")).AutoSave, station.ShowsSave, station.HasUnsavedChanges));
+        Assert.Contains("Soul", File.ReadAllText(file));
+        station.Genre = "Funk";
+        Assert.Equal("Saving", station.SaveText);
+        for (int i = 0; i < 300 && station.HasUnsavedChanges; i++) await Task.Delay(10);
+        Assert.Contains("Funk", File.ReadAllText(file));
+        station.Genre = "Disco";
+        await model.GoToCommand.ExecuteAsync(Page.Stations);
+        Assert.Equal((Page.Stations, false), (model.Page, model.Dialog.IsOpen));
+        Assert.Contains("Disco", File.ReadAllText(file));
+        model.AutoSave = false;
+        await model.Maker.OpenStation(folder);
+        Assert.True(model.Maker.Station!.ShowsSave);
     }
 
     [FfmpegFact]
@@ -404,15 +487,18 @@ public sealed class MakerTests : IDisposable
         Assert.True(station.Save());
         Assert.Equal((2500, 7250), ((int)Json()["trimStartMs"]!, (int)Json()["trimEndMs"]!));
 
-        // Fades: tenths of a second, and never more than the sound is long.
+        // Fades: hundredths of a second, and never more than the sound is long.
         for (int i = 0; i < 3; i++) row.FadeOutLongerCommand.Execute(null);
         row.SetFadeInCommand.Execute("1,2");
         Assert.Equal((1.2, 1.5, "1.2", "1.5"), (row.FadeIn, row.FadeOut, row.FadeInText, row.FadeOutText));
         row.SetFadeInCommand.Execute("30");
-        Assert.Equal(3.2, row.FadeIn);
+        Assert.Equal(3.25, row.FadeIn);
         row.FadeInShorterCommand.Execute(null);
-        row.SetFadeOutCommand.Execute("0.44");
-        Assert.Equal((2.7, 0.4), (row.FadeIn, row.FadeOut));
+        row.SetFadeOutCommand.Execute("0.444");
+        Assert.Equal((2.75, 0.44, "0.44", "2.75"), (row.FadeIn, row.FadeOut, row.FadeOutText, row.FadeInText));
+        row.FadeIn = 2.7;
+        Assert.Equal("2.7", row.FadeInText);
+        row.SetFadeOutCommand.Execute("0,4");
         row.End = 4;                    // what is left is shorter than the fades were
         Assert.Equal((1.5, 0.0), (row.FadeIn, row.FadeOut));
         Assert.True(station.Save());
@@ -441,18 +527,30 @@ public sealed class MakerTests : IDisposable
         for (int i = 0; i < 300 && double.IsNaN(row.Position); i++) await Task.Delay(10);
         Assert.InRange(row.Position, 2.5, 7);
         // A click in the sound plays from there, and the button plays its last seconds.
-        _ = row.SeekCommand.ExecuteAsync(5.5);
+        row.SeekCommand.Execute(5.5);
         for (int i = 0; i < 300 && _platform.Plays < 2; i++) await Task.Delay(10);
         Assert.Equal((5.5, true), (_platform.From, row.IsPlaying));
-        _ = row.PlayEndCommand.ExecuteAsync(null);
-        for (int i = 0; i < 300 && _platform.Plays < 3; i++) await Task.Delay(10);
-        Assert.Equal(3, _platform.From);
+        // And again, as often as wanted, while it plays: each click is taken.
+        foreach (double place in (double[])[4.25, 6, 3])
+        {
+            int before = _platform.Plays;
+            Assert.True(row.SeekCommand.CanExecute(place));
+            row.SeekCommand.Execute(place);
+            for (int i = 0; i < 300 && _platform.Plays == before; i++) await Task.Delay(10);
+            Assert.Equal((before + 1, place, true), (_platform.Plays, _platform.From, row.IsPlaying));
+        }
+        int played = _platform.Plays;
+        Assert.True(row.PlayEndCommand.CanExecute(null));
+        row.PlayEndCommand.Execute(null);
+        row.PlayEndCommand.Execute(null);
+        for (int i = 0; i < 300 && _platform.Plays < played + 2; i++) await Task.Delay(10);
+        Assert.Equal((played + 2, 3), (_platform.Plays, _platform.From));
         // A change while it plays is heard a moment later: the end from its last seconds, the start from the start.
         row.End = 6.5;
-        for (int i = 0; i < 300 && _platform.Plays < 4; i++) await Task.Delay(10);
+        for (int i = 0; i < 300 && _platform.Plays < played + 3; i++) await Task.Delay(10);
         Assert.Equal((new Listening.Cut(2.5, 6.5, 0, 1), 2.5), (_platform.Cut, _platform.From));
         row.FadeIn = 0.5;
-        for (int i = 0; i < 300 && _platform.Plays < 5; i++) await Task.Delay(10);
+        for (int i = 0; i < 300 && _platform.Plays < played + 4; i++) await Task.Delay(10);
         Assert.Equal((new Listening.Cut(2.5, 6.5, 0.5, 1), 2.5), (_platform.Cut, _platform.From));
         row.PlayCommand.Execute(null);      // stop
         await listening;
@@ -460,7 +558,7 @@ public sealed class MakerTests : IDisposable
         Assert.Equal((false, null, true), (row.IsPlaying, _platform.Playing, double.IsNaN(row.Position)));
         row.End = 6;
         await Task.Delay(100);
-        Assert.Equal(5, _platform.Plays);   // nothing plays: nothing starts
+        Assert.Equal(played + 4, _platform.Plays);   // nothing plays: nothing starts
 
         // The built station has exactly that part.
         await station.Flush();

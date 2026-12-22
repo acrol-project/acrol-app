@@ -42,12 +42,12 @@ The **...** at the end of a row has the rest: Edit, Restore original, Show in fo
 3. The bar at the bottom names the next thing to do, such as "Add a song". Click it to go there.
 4. In **Songs**, press **Add songs** or drop them on the window. Titles and artists come from the files; click one to change it. ACROL brings every sound to the same loudness. To make one stand out or stay back, use its volume: minus and plus, or click the number for a slider. Press play and change it: what you hear is how loud it will be in the game.
 
-   The scissors on a row open **where the sound starts and ends**. ACROL already cuts the silence at both ends for you; here you can put the two ends where you want them. Drag the two handles, or type a time; **Show: Start** or **End** looks closer at one end. **Fade in** and **Fade out** take a length in seconds, such as 2.5. Click in the sound to listen from there, and **Listen to the end** plays its last seconds. **Reset** goes back to the automatic cut.
+   The scissors on a row open **where the sound starts and ends**. ACROL already cuts the silence at both ends for you; here you can put the two ends where you want them. Drag the two handles at the sides, or type a time; **Show: Start** or **End** looks closer at one end. For a fade, pull the small corner at the top into the sound, or type its length in seconds next to **Fade in** or **Fade out**, such as 2.5. Click in the sound to listen from there, and **Listen to the end** plays its last seconds. **Reset** goes back to the automatic cut.
 5. In **Identity**, choose a picture for the **Logo**, and place it in its square: size, position, mirrored, turned by a quarter or by any angle. The **Radio wheel icon** is the logo, or a picture of its own. Tick **White on black** for an icon like those of the game's own stations. A field marked **Required** must be filled in, and the **?** next to a field says what it is for.
 6. When nothing is left, the bar reads **Ready to build**. Press **Build station**. The station is now in your list.
 7. Press **Update game**.
 
-Your own files are copied, never changed. Songs can be MP3, FLAC, WAV, Ogg, Opus, M4A, AAC, WMA or AIFF. Every change is saved as you make it.
+Your own files are copied, never changed. Songs can be MP3, FLAC, WAV, Ogg, Opus, M4A, AAC, WMA or AIFF. **Save**, at the bottom next to **Build station**, or Ctrl+S, saves your changes; building saves them too. If you leave a station with changes that are not saved, ACROL asks what to do with them. To have every change saved as you make it, and no Save button, tick **Save changes automatically** in **Settings**.
 
 The folder is an ordinary [station folder](https://github.com/acrol-project/acrol-core/blob/main/docs/make-a-station.md), so you can also edit its `station.json` by hand. The app keeps the fields it does not show. Removing a song from the station leaves its file in the folder.
 

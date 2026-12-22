@@ -182,7 +182,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (!_started && Report != null)
         {
             _started = true;
-            if (SetupIncomplete) GoTo(Page.Setup);
+            if (SetupIncomplete) await GoTo(Page.Setup);
         }
     }
 
@@ -322,7 +322,7 @@ public sealed partial class MainViewModel : ObservableObject
             await Refresh();
             if (Report == null) return;
         }
-        if (!replace) GoTo(Page.Stations);       // a station that was just built stays open: its page says what comes next
+        if (!replace) await GoTo(Page.Stations);       // a station that was just built stays open: its page says what comes next
         if (!replace && added.Count > 0) Toasts.Show(added.Count == 1 ? $"{added[0]} added" : $"{added.Count} stations added");
     }
 
