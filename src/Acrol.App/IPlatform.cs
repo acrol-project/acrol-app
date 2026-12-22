@@ -10,7 +10,9 @@ public interface IPlatform
 
     /// <summary>Plays a WAV file in place of the one that is playing. Null only stops.</summary>
     /// <param name="gainDb">How much louder or quieter than the file is.</param>
-    void Play(string? file, double gainDb = 0);
+    /// <param name="cut">The part of it that plays, and its fades. Null plays all of it as it is.</param>
+    /// <param name="from">Where to start, in seconds from the start of the file.</param>
+    void Play(string? file, double gainDb = 0, Making.Listening.Cut? cut = null, double from = 0);
 
     /// <summary>Makes what is playing louder or quieter, compared with its file, while it plays.</summary>
     void SetGain(double gainDb);

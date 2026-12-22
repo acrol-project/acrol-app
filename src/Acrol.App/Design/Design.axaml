@@ -11,5 +11,7 @@
     <ResourceInclude Source="/Design/Controls/EmptyState.axaml" />
     <ResourceInclude Source="/Design/Controls/SectionItem.axaml" />
     <ResourceInclude Source="/Design/Controls/DropZone.axaml" />
+    <ResourceInclude Source="/Design/Controls/StepBox.axaml" />
+    <ResourceInclude Source="/Design/Controls/Timeline.axaml" />
   </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

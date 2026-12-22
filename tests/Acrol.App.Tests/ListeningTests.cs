@@ -27,6 +27,63 @@ public sealed class ListeningTests : IDisposable
         return file;
     }
 
+    [Fact]
+    public void A_part_plays_between_its_ends_with_even_fades()
+    {
+        var cut = new Listening.Cut(2, 10, 2, 4);
+        Assert.Equal([0, 0, 0.5, 1, 1, 0.5, 0.25, 0, 0], ((double[])[0, 1.99, 3, 4, 6, 8, 9, 10, 11]).Select(cut.Level));
+        Assert.Equal([1.0, 1, 0], ((double[])[2, 9.99, 10]).Select(new Listening.Cut(2, 10, 0, 0).Level));
+
+        // Applied to samples: half a second into a fade-in of one, at half the level.
+        byte[] samples = new byte[4 * 480];
+        for (int i = 0; i < samples.Length / 2; i++) BitConverter.TryWriteBytes(samples.AsSpan(2 * i), (short)10000);
+        Listening.Apply(samples, 1, 1, new Listening.Cut(0, 5, 1, 0), at: 0.5);
+        Assert.Equal(5000, BitConverter.ToInt16(samples, 0), 5.0);
+        Assert.Equal(5100, BitConverter.ToInt16(samples, samples.Length - 2), 5.0);
+        Listening.Apply(samples, 1, 1, new Listening.Cut(0, 5, 0, 0), at: 5);
+        Assert.Equal(0, BitConverter.ToInt16(samples, 0));
+    }
+
+    [Fact]
+    public void Silence_at_the_ends_of_a_sound_is_found_as_the_build_finds_it()
+    {
+        string wav = Wav("tone.wav", -12, 10);
+        using FileStream file = File.OpenRead(wav);
+        Listening.Wav found = Listening.Open(file)!.Value;
+        float[] peaks = Listening.Peaks(file, found);
+        Assert.Equal(10 * Listening.PeaksPerSecond, peaks.Length);
+        Assert.All(peaks, p => Assert.Equal(0.25, p, 0.01));
+
+        // Two seconds of nothing, six of sound, two of a hiss far below it.
+        float[] padded = [.. Enumerable.Range(0, 1000).Select(i => i < 200 ? 0 : i < 800 ? 0.3f : 0.0005f)];
+        Assert.Equal((1.95, 8.25), Listening.WithoutSilence(padded, 10, -14));
+        // The same hiss under a quiet sound is part of it.
+        Assert.Equal((1.95, 10), Listening.WithoutSilence(padded, 10, -40));
+        // Nothing is cut to less than three seconds, and nothing at all when the sound could not be measured.
+        float[] blip = [.. Enumerable.Range(0, 1000).Select(i => i is >= 400 and < 450 ? 0.3f : 0)];
+        Assert.Equal((3.95, 6.95), Listening.WithoutSilence(blip, 10, -20));
+        Assert.Equal((0, 10), Listening.WithoutSilence(blip, 10, null));
+        Assert.Equal((0, 10), Listening.WithoutSilence(new float[1000], 10, -20));
+    }
+
+    [Theory]
+    [InlineData("83.5", 83.5)]
+    [InlineData("1:23.5", 83.5)]
+    [InlineData(" 1:23,45 ", 83.45)]
+    [InlineData("0:07", 7.0)]
+    [InlineData("12", 12.0)]
+    [InlineData("1:60", null)]
+    [InlineData("1:-2", null)]
+    [InlineData("a", null)]
+    [InlineData("", null)]
+    [InlineData("1:2:3", null)]
+    [InlineData("1e3", null)]
+    public void A_typed_time_is_seconds_or_minutes_and_seconds(string text, double? seconds) => Assert.Equal(seconds, ViewModels.SoundRow.Seconds(text));
+
+    [Fact]
+    public void A_time_shows_minutes_seconds_and_hundredths() =>
+        Assert.Equal(["0:00.00", "0:07.50", "1:23.45", "12:00.00", "0:00.00"], ((double[])[0, 7.5, 83.449999, 720, -1]).Select(ViewModels.SoundRow.Clock));
+
     private static double? Loudness(string wav)
     {
         using FileStream file = File.OpenRead(wav);

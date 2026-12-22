@@ -5,6 +5,7 @@ using Acrol.App.Design;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
@@ -278,12 +279,14 @@ public sealed class WindowTests : IDisposable
             Assert.True(!station.SameScale && height.IsEffectivelyVisible);
             Click(window, "FlipXButton");
             Click(window, "TurnRightButton");
-            Assert.Equal((true, 1, true), (station.FlipX, station.Turns, station.IsPlaced));
+            Assert.Equal((true, 90, true), (station.FlipX, station.Angle, station.IsPlaced));
+            window.GetVisualDescendants().OfType<Slider>().Single(s => s.Name == "AngleSlider").Value = 20;
+            Assert.Equal(20, station.Angle);
             station.ScaleX = 0.6;
             station.OffsetY = -0.4;
             Picture(window, "editor-logo-placed", all: true);
             Click(window, "ResetPlaceButton");
-            Assert.Equal((false, 0, false, true, 1.0), (station.FlipX, station.Turns, station.IsPlaced, station.SameScale, station.ScaleX));
+            Assert.Equal((false, 0, false, true, 1.0), (station.FlipX, station.Angle, station.IsPlaced, station.SameScale, station.ScaleX));
             Click(window, "IconFromLogoButton");
             await Until(() => !station.HasOwnIcon);
             platform.Files.Clear();
@@ -313,6 +316,71 @@ public sealed class WindowTests : IDisposable
             Picture(window, "editor-volume", all: true);
             volume.Flyout.Hide();
             first.Volume = 0;
+
+            // The scissors open the part where a sound starts, ends and fades: the sound drawn along its length, with two handles.
+            ToggleButton trim = window.GetVisualDescendants().OfType<ToggleButton>().First(b => AutomationProperties.GetName(b) == "Start, end and fades");
+            Click(window, trim, "Start, end and fades");
+            await Until(() => first.CanTrim && !first.IsReading);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(first.IsTrimming && trim.IsChecked == true);
+            Timeline timeline = window.GetVisualDescendants().OfType<Timeline>().Single(t => t.IsEffectivelyVisible);
+            Assert.Equal((first.FileSeconds, first.Start, first.End), (timeline.Length, timeline.Start, timeline.End));
+            Assert.True(timeline.Bounds.Width > 300 && timeline.Bounds.Height >= 72);
+            // Dragging the handle at the left to the middle of the sound.
+            Point Place(double time) => timeline.TranslatePoint(new Point(time / timeline.Length * timeline.Bounds.Width, timeline.Bounds.Height / 2), window)!.Value;
+            window.MouseMove(Place(first.Start));
+            window.MouseDown(Place(first.Start), MouseButton.Left);
+            window.MouseMove(Place(1));
+            window.MouseMove(Place(2));
+            window.MouseUp(Place(2), MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(2, first.Start, 0.05);
+            Assert.Equal("Set by you", first.StartHint);
+            // A click between the handles asks to listen from there; outside them it does nothing.
+            int plays = platform.Plays;
+            window.MouseDown(Place(1), MouseButton.Left);
+            window.MouseUp(Place(1), MouseButton.Left);
+            await Task.Delay(50);
+            Assert.Equal(plays, platform.Plays);
+            window.MouseDown(Place(3), MouseButton.Left);
+            window.MouseUp(Place(3), MouseButton.Left);
+            await Until(() => platform.Plays == plays + 1);
+            Assert.Equal(3, platform.From, 0.05);
+            station.StopPlaying();
+            // Typing a time counts on Enter, and what cannot be a time is put back.
+            StepBox end = window.GetVisualDescendants().OfType<StepBox>().Single(b => b.Label == "End" && b.IsEffectivelyVisible);
+            TextBox typed = end.GetVisualDescendants().OfType<TextBox>().Single();
+            typed.Focus();
+            typed.SelectAll();
+            window.KeyTextInput("0:03,5");
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Assert.Equal((3.5, "0:03.50"), (first.End, typed.Text));
+            typed.SelectAll();
+            window.KeyTextInput("later");
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Assert.Equal((3.5, "0:03.50"), (first.End, typed.Text));
+            // The step buttons at its sides, and the fades.
+            Button later = end.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "0.1 s later");
+            Click(window, later, "0.1 s later");
+            Assert.Equal(3.6, first.End);
+            StepBox fadeOut = window.GetVisualDescendants().OfType<StepBox>().Single(b => b.Label == "Fade out, in seconds" && b.IsEffectivelyVisible);
+            Click(window, fadeOut.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "0.5 s longer"), "0.5 s longer");
+            first.FadeIn = 0.3;
+            Assert.Equal((0.3, 0.5, 0.5), (timeline.FadeIn, timeline.FadeOut, first.FadeOut));
+            first.Position = 2.6;
+            Picture(window, "editor-trim", all: true);
+            first.Position = double.NaN;
+            // A closer look at an end. This sound is short, so all of it stays in view.
+            RadioButton atEnd = window.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Content as string == "End" && b.IsEffectivelyVisible);
+            atEnd.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(first.ViewAtEnd && !first.ViewWhole);
+            // Reset gives the sound back to the automatic cut, and the scissors close the part.
+            Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Reset" && b.IsEffectivelyVisible && b.Command == first.ResetTrimCommand), "Reset");
+            Assert.False(first.HasTrim);
+            Click(window, trim, "Start, end and fades");
+            Assert.False(first.IsTrimming);
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<Timeline>(), t => t.IsEffectivelyVisible);
 
             // Typing goes through the box, spaces included.
             TextBox artist = window.GetVisualDescendants().OfType<TextBox>().Last(b => b.PlaceholderText == "Artist");

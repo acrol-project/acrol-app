@@ -13,8 +13,8 @@ public enum Backdrop { Automatic, Black, White }
 /// <param name="OffsetY">From -1, up, to 1, down.</param>
 /// <param name="FlipX">Mirrored, left to right, as it shows after turning.</param>
 /// <param name="FlipY">Upside down.</param>
-/// <param name="Turns">Quarter turns to the right.</param>
-public readonly record struct Placement(double ScaleX, double ScaleY, double OffsetX, double OffsetY, bool FlipX, bool FlipY, int Turns, Backdrop Backdrop)
+/// <param name="Angle">Turned to the right by this many degrees, from -180 to 180.</param>
+public readonly record struct Placement(double ScaleX, double ScaleY, double OffsetX, double OffsetY, bool FlipX, bool FlipY, double Angle, Backdrop Backdrop)
 {
     /// <summary>In the middle, filling the square, as it is.</summary>
     public static Placement Centred { get; } = new(1, 1, 0, 0, false, false, 0, Backdrop.Automatic);
@@ -57,14 +57,16 @@ public static class LogoMaker
         var logo = new SKBitmap(LogoSize, LogoSize, SKColorType.Rgba8888, SKAlphaType.Premul);
         using var canvas = new SKCanvas(logo);
         canvas.Clear(place.Backdrop switch { Backdrop.Black => SKColors.Black, Backdrop.White => SKColors.White, _ => Background(picture) });
-        bool onItsSide = place.Turns % 2 != 0;
-        double wide = onItsSide ? picture.Height : picture.Width, high = onItsSide ? picture.Width : picture.Height, fill = LogoSize / Math.Min(wide, high);
+        // Turned, the picture keeps its size: it takes the room of the upright box around it.
+        double turn = place.Angle * Math.PI / 180, across = Math.Abs(Math.Cos(turn)), along = Math.Abs(Math.Sin(turn));
+        double wide = picture.Width * across + picture.Height * along, high = picture.Width * along + picture.Height * across;
+        double fill = (double)LogoSize / Math.Min(picture.Width, picture.Height);
         double sx = fill * place.ScaleX, sy = fill * place.ScaleY;
         // All the way to a side shows the picture's far edge; a picture no larger than the square moves by half the square.
         static double Reach(double size) => Math.Max(Math.Abs(size - LogoSize), LogoSize) / 2;
         canvas.Translate((float)(LogoSize / 2.0 + place.OffsetX * Reach(wide * sx)), (float)(LogoSize / 2.0 + place.OffsetY * Reach(high * sy)));
         canvas.Scale((float)(place.FlipX ? -sx : sx), (float)(place.FlipY ? -sy : sy));
-        canvas.RotateDegrees(90 * (((place.Turns % 4) + 4) % 4));
+        canvas.RotateDegrees((float)place.Angle);
         using SKImage image = SKImage.FromBitmap(picture);
         canvas.DrawImage(image, SKRect.Create(-picture.Width / 2f, -picture.Height / 2f, picture.Width, picture.Height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
         return logo;

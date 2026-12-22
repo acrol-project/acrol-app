@@ -1,3 +1,5 @@
+using Acrol.Authoring;
+
 namespace Acrol.App.Making;
 
 /// <summary>
@@ -7,7 +9,63 @@ namespace Acrol.App.Making;
 public static class Listening
 {
     /// <summary>The loudness the build brings every sound to, before its own volume. The same number as in acrol-core's PackBuilder.</summary>
-    public const double TargetLufs = Acrol.Authoring.PackBuilder.TargetLufs;
+    public const double TargetLufs = PackBuilder.TargetLufs;
+
+    /// <summary>How finely a sound is looked at to draw it and to find its silence: a hundredth of a second.</summary>
+    public const int PeaksPerSecond = 100;
+
+    /// <summary>The part of a sound that plays, and how it fades in and out, in seconds from the start of its file.</summary>
+    public readonly record struct Cut(double Start, double End, double FadeIn, double FadeOut)
+    {
+        /// <summary>How much of the sound is let through at a moment: nothing outside the part, all of it between the fades, evenly more or less in them.</summary>
+        public double Level(double at)
+        {
+            if (at < Start || at >= End) return 0;
+            double level = 1;
+            if (FadeIn > 0) level = Math.Min(level, (at - Start) / FadeIn);
+            if (FadeOut > 0) level = Math.Min(level, (End - at) / FadeOut);
+            return level;
+        }
+    }
+
+    /// <summary>The highest level of each hundredth of a second, from 0 to 1.</summary>
+    public static float[] Peaks(Stream file, Wav wav)
+    {
+        int block = 2 * wav.Channels, per = Math.Max(1, wav.Rate / PeaksPerSecond);
+        long frames = wav.Length / block;
+        var peaks = new float[(frames + per - 1) / per];
+        byte[] buffer = new byte[per * block * 64];
+        file.Position = wav.Start;
+        for (long frame = 0; frame < frames;)
+        {
+            int count = (int)Math.Min(buffer.Length / block, frames - frame);
+            file.ReadExactly(buffer, 0, count * block);
+            for (int i = 0; i < count * wav.Channels; i++)
+            {
+                float level = Math.Abs(BitConverter.ToInt16(buffer, 2 * i) / 32768f);
+                long at = (frame + i / wav.Channels) / per;
+                if (level > peaks[at]) peaks[at] = level;
+            }
+            frame += count;
+        }
+        return peaks;
+    }
+
+    /// <summary>
+    /// Where the build will let a sound start and end when nobody chose: without the silence at its ends, found by the build's own rule
+    /// on what <see cref="Peaks"/> saw. The build measures with ffmpeg, so it may differ by a few hundredths of a second.
+    /// </summary>
+    public static (double Start, double End) WithoutSilence(IReadOnlyList<float> peaks, double length, double? loudness)
+    {
+        if (loudness is not { } loud) return (0, length);
+        double silence = Math.Pow(10, (loud - PackBuilder.SilenceBelowLoudness) / 20);
+        int first = -1, last = -1;
+        for (int i = 0; i < peaks.Count; i++)
+            if (peaks[i] >= silence) (first, last) = (first < 0 ? i : first, i);
+        if (first < 0) return (0, length);
+        SoundPart kept = PackBuilder.Trim(new SoundPart((double)first / PeaksPerSecond, Math.Min(length, (last + 1.0) / PeaksPerSecond), length));
+        return (kept.Start, kept.End);
+    }
 
     /// <summary>The build keeps peaks below -1 dB. Here a soft limit does, so that turning a sound up does not crackle.</summary>
     private const double Ceiling = 0.891, Knee = 0.7;
@@ -113,12 +171,16 @@ public static class Listening
     /// </summary>
     /// <param name="from">The gain at the first sample, as a factor.</param>
     /// <param name="to">The gain after the last one.</param>
-    public static void Apply(Span<byte> samples, double from, double to)
+    /// <param name="cut">The part that plays and its fades, when not all of the sound does as it is.</param>
+    /// <param name="at">Where in the sound the first sample is, in seconds.</param>
+    public static void Apply(Span<byte> samples, double from, double to, Cut? cut = null, double at = 0, int rate = 48000, int channels = 2)
     {
         int count = samples.Length / 2;
         for (int i = 0; i < count; i++)
         {
-            double x = BitConverter.ToInt16(samples[(2 * i)..]) / 32768.0 * (from + (to - from) * i / count);
+            double gain = from + (to - from) * i / count;
+            if (cut is { } part) gain *= part.Level(at + (double)(i / channels) / rate);
+            double x = BitConverter.ToInt16(samples[(2 * i)..]) / 32768.0 * gain;
             double size = Math.Abs(x);
             if (size > Knee) x = Math.Sign(x) * (Knee + (Ceiling - Knee) * Math.Tanh((size - Knee) / (Ceiling - Knee)));
             BitConverter.TryWriteBytes(samples[(2 * i)..], (short)Math.Round(x * 32767));

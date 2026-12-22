@@ -93,7 +93,15 @@ internal sealed class FakePlatform : IPlatform
     public Task<IReadOnlyList<string>> PickFiles(string title, string kind, IReadOnlyList<string> extensions, bool several) => Task.FromResult<IReadOnlyList<string>>([.. Files]);
     /// <summary>How much louder than its file the sound plays, as it was last set.</summary>
     public double Gain { get; private set; }
-    public void Play(string? file, double gainDb = 0) => (Playing, Gain) = (file, gainDb);
+    /// <summary>The part that was last asked for, and from where.</summary>
+    public Acrol.App.Making.Listening.Cut? Cut { get; private set; }
+    public double From { get; private set; }
+    public int Plays { get; private set; }
+    public void Play(string? file, double gainDb = 0, Acrol.App.Making.Listening.Cut? cut = null, double from = 0)
+    {
+        (Playing, Gain, Cut, From) = (file, gainDb, cut, from);
+        if (file != null) Plays++;
+    }
     public void SetGain(double gainDb) => Gain = gainDb;
     public void OpenUrl(string url) => Opened.Add(url);
     public void Show(string path) => Opened.Add(path);

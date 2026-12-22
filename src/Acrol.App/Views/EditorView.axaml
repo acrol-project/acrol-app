@@ -79,7 +79,7 @@
                         <Button Name="LogoButton" d:Ui.Icon="{DynamicResource Icon.Picture}" Content="{Binding LogoButtonText}" Command="{Binding ChooseLogoCommand}" HorizontalAlignment="Left" />
 
                         <!-- Where the picture sits in the square. -->
-                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" IsVisible="{Binding HasLogo}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" IsVisible="{Binding HasLogo}">
                           <TextBlock Classes="muted" Text="{Binding ScaleText}" VerticalAlignment="Center" />
                           <Slider Name="ScaleSlider" Grid.Column="1" Minimum="0.25" Maximum="3" SmallChange="0.05" LargeChange="0.25" Value="{Binding ScaleX}" AutomationProperties.Name="{Binding ScaleText}" />
                           <ToggleButton Name="SameScaleButton" Grid.Column="2" Classes="icon" d:Ui.Icon="{DynamicResource Icon.Link}" d:Ui.Hint="Same width and height" IsChecked="{Binding SameScale}" />
@@ -89,14 +89,17 @@
                           <Slider Name="OffsetXSlider" Grid.Row="2" Grid.Column="1" Minimum="-1" Maximum="1" SmallChange="0.02" LargeChange="0.1" Value="{Binding OffsetX}" AutomationProperties.Name="Sideways" />
                           <TextBlock Grid.Row="3" Classes="muted" Text="Up or down" VerticalAlignment="Center" />
                           <Slider Name="OffsetYSlider" Grid.Row="3" Grid.Column="1" Minimum="-1" Maximum="1" SmallChange="0.02" LargeChange="0.1" Value="{Binding OffsetY}" AutomationProperties.Name="Up or down" />
-                          <TextBlock Grid.Row="4" Classes="muted" Text="Behind it" VerticalAlignment="Center" />
-                          <ComboBox Name="BackdropBox" Grid.Row="4" Grid.Column="1" ItemsSource="{Binding Backdrops}" SelectedIndex="{Binding Backdrop}" MinWidth="140" VerticalAlignment="Center" ToolTip.Tip="What shows where the picture does not fill the square" AutomationProperties.Name="Behind the picture" />
+                          <TextBlock Grid.Row="4" Classes="muted" Text="Turn" VerticalAlignment="Center" />
+                          <Slider Name="AngleSlider" Grid.Row="4" Grid.Column="1" Minimum="-180" Maximum="180" SmallChange="1" LargeChange="15" Value="{Binding Angle}" AutomationProperties.Name="Turn" />
+                          <TextBlock Grid.Row="4" Grid.Column="2" Classes="muted num" Text="{Binding Angle, StringFormat={}{0:0}°}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                          <TextBlock Grid.Row="5" Classes="muted" Text="Behind it" VerticalAlignment="Center" />
+                          <ComboBox Name="BackdropBox" Grid.Row="5" Grid.Column="1" ItemsSource="{Binding Backdrops}" SelectedIndex="{Binding Backdrop}" MinWidth="140" VerticalAlignment="Center" ToolTip.Tip="What shows where the picture does not fill the square" AutomationProperties.Name="Behind the picture" />
                         </Grid>
                         <WrapPanel ItemSpacing="4" LineSpacing="8" IsVisible="{Binding HasLogo}">
                           <ToggleButton Name="FlipXButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.FlipSideways}" d:Ui.Hint="Mirror" IsChecked="{Binding FlipX}" />
                           <ToggleButton Name="FlipYButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.FlipUpsideDown}" d:Ui.Hint="Upside down" IsChecked="{Binding FlipY}" />
-                          <Button Name="TurnLeftButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.TurnLeft}" d:Ui.Hint="Turn left" Command="{Binding TurnLeftCommand}" />
-                          <Button Name="TurnRightButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.TurnRight}" d:Ui.Hint="Turn right" Command="{Binding TurnRightCommand}" />
+                          <Button Name="TurnLeftButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.TurnLeft}" d:Ui.Hint="Quarter turn left" Command="{Binding TurnLeftCommand}" />
+                          <Button Name="TurnRightButton" Classes="icon" d:Ui.Icon="{DynamicResource Icon.TurnRight}" d:Ui.Hint="Quarter turn right" Command="{Binding TurnRightCommand}" />
                           <Button Name="ResetPlaceButton" Classes="subtle" d:Ui.Icon="{DynamicResource Icon.Reset}" Content="Reset" Command="{Binding ResetPlaceCommand}" IsEnabled="{Binding IsPlaced}" Margin="8,0,0,0" />
                         </WrapPanel>
                       </StackPanel>
@@ -172,9 +175,9 @@
                     <ItemsControl ItemsSource="{Binding Shown.Rows}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:SoundRow">
-                          <Border Classes="row" Padding="0,4">
+                          <Border Classes="row" Padding="0,4" d:Ui.Reveal="{Binding IsTrimShown}">
                             <StackPanel Spacing="4">
-                              <Grid ColumnDefinitions="32,*,*,48,116,32" ColumnSpacing="8">
+                              <Grid ColumnDefinitions="32,*,*,48,116,32,32" ColumnSpacing="8">
                                 <Panel>
                                   <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Play}" d:Ui.Hint="Listen" Command="{Binding PlayCommand}" IsVisible="{Binding !IsPlaying}" />
                                   <Button Classes="icon" d:Ui.Icon="{DynamicResource Icon.Stop}" d:Ui.Hint="Stop" Command="{Binding PlayCommand}" IsVisible="{Binding IsPlaying}" Foreground="{DynamicResource Accent}" />
@@ -205,8 +208,54 @@
                                   </Button>
                                 </Grid>
                                 </Border>
-                                <Button Grid.Column="5" Classes="icon" d:Ui.Icon="{DynamicResource Icon.Remove}" d:Ui.Hint="Remove" Command="{Binding RemoveCommand}" />
+                                <ToggleButton Grid.Column="5" Classes="icon" Classes.changed="{Binding HasTrim}" d:Ui.Icon="{DynamicResource Icon.Cut}" d:Ui.Hint="Start, end and fades" IsChecked="{Binding IsTrimming}" />
+                                <Button Grid.Column="6" Classes="icon" d:Ui.Icon="{DynamicResource Icon.Remove}" d:Ui.Hint="Remove" Command="{Binding RemoveCommand}" />
                               </Grid>
+                              <!-- Where the sound starts and ends, and how it fades: drawn along its length, with two handles to drag. -->
+                              <Border Classes="card" Margin="0,4,0,8" IsVisible="{Binding IsTrimming}">
+                                <StackPanel Spacing="8">
+                                  <TextBlock Classes="muted" Text="Reading the sound" IsVisible="{Binding IsReading}" />
+                                  <StackPanel Spacing="8" IsVisible="{Binding CanTrim}">
+                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Drag the two handles, or type the times. Click in the sound to listen from there." />
+                                    <d:Timeline Peaks="{Binding Peaks}" Length="{Binding FileSeconds}" Start="{Binding Start}" End="{Binding End}" FadeIn="{Binding FadeIn}" FadeOut="{Binding FadeOut}"
+                                                Position="{Binding Position}" ViewStart="{Binding ViewStart}" ViewEnd="{Binding ViewEnd}" SeekCommand="{Binding SeekCommand}" />
+                                    <!-- What the drawing shows: all of the sound, or a few seconds around an end, where a pixel is a small step. -->
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                      <TextBlock Classes="caption num" Text="{Binding ViewStartText}" VerticalAlignment="Top" />
+                                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
+                                        <TextBlock Classes="muted" Text="Show" VerticalAlignment="Center" />
+                                        <RadioButton Content="All" IsChecked="{Binding ViewWhole}" />
+                                        <RadioButton Content="Start" IsChecked="{Binding ViewAtStart}" ToolTip.Tip="A few seconds around the start, for a finer hand" />
+                                        <RadioButton Content="End" IsChecked="{Binding ViewAtEnd}" ToolTip.Tip="A few seconds around the end, for a finer hand" />
+                                      </StackPanel>
+                                      <TextBlock Grid.Column="2" Classes="caption num" Text="{Binding ViewEndText}" VerticalAlignment="Top" />
+                                    </Grid>
+                                    <WrapPanel ItemSpacing="12" LineSpacing="8">
+                                      <d:Field Label="Start" Hint="{Binding StartHint}" Help="Where the sound starts, in minutes and seconds from the beginning of its file. While it says Automatic, the silence before the sound is cut for you.">
+                                        <d:StepBox Width="124" Label="Start" Text="{Binding StartText}" CommitCommand="{Binding SetStartCommand}" LessCommand="{Binding StartEarlierCommand}" MoreCommand="{Binding StartLaterCommand}" LessHint="0.1 s earlier" MoreHint="0.1 s later" />
+                                      </d:Field>
+                                      <d:Field Label="End" Hint="{Binding EndHint}" Help="Where the sound ends. While it says Automatic, the silence after the sound is cut for you. A song that ends suddenly at the place you chose sounds better with a fade out.">
+                                        <d:StepBox Width="124" Label="End" Text="{Binding EndText}" CommitCommand="{Binding SetEndCommand}" LessCommand="{Binding EndEarlierCommand}" MoreCommand="{Binding EndLaterCommand}" LessHint="0.1 s earlier" MoreHint="0.1 s later" />
+                                      </d:Field>
+                                      <d:Field Label="Fade in" Hint="Seconds" Help="How long the sound takes to rise from silence, from its start. 0 for none. Tenths of a second count: 1.5.">
+                                        <d:StepBox Width="96" Label="Fade in, in seconds" Text="{Binding FadeInText}" CommitCommand="{Binding SetFadeInCommand}" LessCommand="{Binding FadeInShorterCommand}" MoreCommand="{Binding FadeInLongerCommand}" LessHint="0.5 s shorter" MoreHint="0.5 s longer" />
+                                      </d:Field>
+                                      <d:Field Label="Fade out" Hint="Seconds" Help="How long the sound takes to fall to silence, up to its end. 0 for none. Tenths of a second count: 2.5.">
+                                        <d:StepBox Width="96" Label="Fade out, in seconds" Text="{Binding FadeOutText}" CommitCommand="{Binding SetFadeOutCommand}" LessCommand="{Binding FadeOutShorterCommand}" MoreCommand="{Binding FadeOutLongerCommand}" LessHint="0.5 s shorter" MoreHint="0.5 s longer" />
+                                      </d:Field>
+                                    </WrapPanel>
+                                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                                      <Panel>
+                                        <Button d:Ui.Icon="{DynamicResource Icon.Play}" Content="Listen" Command="{Binding PlayCommand}" IsVisible="{Binding !IsPlaying}" />
+                                        <Button d:Ui.Icon="{DynamicResource Icon.Stop}" Content="Stop" Command="{Binding PlayCommand}" IsVisible="{Binding IsPlaying}" />
+                                      </Panel>
+                                      <Button Classes="subtle" d:Ui.Icon="{DynamicResource Icon.Play}" Content="Listen to the end" Command="{Binding PlayEndCommand}" />
+                                      <Button Classes="subtle" d:Ui.Icon="{DynamicResource Icon.Reset}" Content="Reset" Command="{Binding ResetTrimCommand}" IsEnabled="{Binding HasTrim}" />
+                                      <TextBlock Classes="muted num" Text="{Binding PlaysText}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                    </WrapPanel>
+                                  </StackPanel>
+                                </StackPanel>
+                              </Border>
                               <Grid ColumnDefinitions="32,Auto,*" ColumnSpacing="8" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
                                 <PathIcon Grid.Column="1" Classes="bad" Data="{DynamicResource Icon.Error}" VerticalAlignment="Top" />
                                 <TextBlock Grid.Column="2" Classes="muted" Foreground="{DynamicResource Bad.Text}" Text="{Binding Problem}" TextWrapping="Wrap" />

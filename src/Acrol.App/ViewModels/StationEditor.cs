@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Acrol.App.Design;
 using Acrol.App.Making;
@@ -279,7 +280,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
 
     private void Sum()
     {
-        TimeSpan music = Lists[0].Rows.Aggregate(TimeSpan.Zero, (sum, r) => sum + r.Length);
+        TimeSpan music = Lists[0].Rows.Aggregate(TimeSpan.Zero, (sum, r) => sum + r.Played);
         int songs = Lists[0].Rows.Count;
         Summary = $"{songs} {(songs == 1 ? "song" : "songs")}" + (music == default ? "" : $", {SoundRow.Minutes(music)} of music");
     }
@@ -369,14 +370,17 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     public IReadOnlyList<string> Backdrops { get; } = ["Automatic", "Black", "White"];
     public int Backdrop { get => (int)_place.Backdrop; set => Place(_place with { Backdrop = (Backdrop)Math.Clamp(value, 0, 2) }); }
 
-    [RelayCommand]
-    private void TurnLeft() => Place(_place with { Turns = (_place.Turns + 3) % 4 }, nameof(Turns));
+    /// <summary>Turned to the right by this many whole degrees, from -180 to 180.</summary>
+    public double Angle { get => _place.Angle; set => Place(_place with { Angle = Math.Clamp(Math.Round(value), -180, 180) }); }
 
     [RelayCommand]
-    private void TurnRight() => Place(_place with { Turns = (_place.Turns + 1) % 4 }, nameof(Turns));
+    private void TurnLeft() => Angle = Quarter(-90);
 
-    /// <summary>Quarter turns to the right, 0 to 3.</summary>
-    public int Turns => _place.Turns;
+    [RelayCommand]
+    private void TurnRight() => Angle = Quarter(90);
+
+    /// <summary>A quarter turn further, coming round at half a turn.</summary>
+    private double Quarter(double by) => (_place.Angle + by) switch { > 180 and var a => a - 360, <= -180 and var a => a + 360, var a => a };
 
     /// <summary>Whether the picture is anywhere else than in the middle, as it is, filling the square.</summary>
     public bool IsPlaced => _place != Placement.Centred;
@@ -682,6 +686,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         string? hostId = row.IsClip ? (string?)row.Json["host"] : null;
         JObject? host = Host(hostId);
         if (_playing == row) StopPlaying();
+        if (row.IsTrimming) row.SetTrimming(false);
         if (row.IsClip) SetHost(row.Json, "");
         _project.Remove(list.Key, row.Json);
         list.Rows.Remove(row);
@@ -723,48 +728,145 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
         catch (OperationCanceledException) { }
     }
 
-    internal async Task Play(SoundRow row)
+    // Hearing a sound: listening to it, and drawing it to choose where it starts and ends.
+
+    /// <summary>A sound as plain WAV, which can be played from any moment, and how loud it is.</summary>
+    private sealed record Heard(SoundRow Row, string File, double? Loudness);
+
+    private Heard? _heard;
+    private CancellationTokenSource? _reading;
+    private int _replays;
+
+    /// <summary>How long after the last change a sound that is playing starts again.</summary>
+    public static TimeSpan ReplayDelay { get; set; } = TimeSpan.FromSeconds(0.35);
+
+    /// <summary>
+    /// Decodes a sound and reads all of it once: how loud it is, what it looks like, and where its silence ends. The last one is kept,
+    /// so that listening to it again starts at once.
+    /// </summary>
+    /// <returns>Null when ffmpeg is missing, the sound cannot be read, or something else was asked for meanwhile.</returns>
+    private async Task<Heard?> Hear(SoundRow row, string what, CancellationToken cancel)
     {
-        bool stopOnly = _playing == row;
-        StopPlaying();
-        if (stopOnly || await _maker.NeedFfmpeg("Listening") is not { } ffmpeg) return;
-        using var stop = new CancellationTokenSource();
+        if (_heard is { } known && known.Row == row) return known;
+        if (await _maker.NeedFfmpeg(what) is not { } ffmpeg) return null;
         string sound = Path.Combine(Path.GetTempPath(), $"acrol-listen-{Guid.NewGuid():N}.wav");
-        (_stopPlaying, _playing, row.IsPlaying) = (stop, row, true);
         try
         {
-            await ffmpeg.DecodeAsync(_project.FullPath(row.File), sound, stop.Token);
-            TimeSpan length = (await ffmpeg.DescribeAsync(sound, stop.Token)).Length;
-            // The build brings every sound to one loudness, then adds its own volume. Listening does the same, so that what is heard
-            // here is what the game will play, and a change of the volume is heard at once.
-            _playingLoudness = await Task.Run(() => Loudness(sound), stop.Token);
-            _maker.Platform.Play(sound, Listening.GainDb(_playingLoudness, (double)(row.Volume ?? 0)));
-            await Task.Delay(length + TimeSpan.FromSeconds(0.5), stop.Token);
+            await ffmpeg.DecodeAsync(_project.FullPath(row.File), sound, cancel);
+            (SoundShape shape, double? loudness) = await Task.Run(() => Read(sound), cancel) ?? throw new BuildException("ACROL could not read this sound.");
+            cancel.ThrowIfCancellationRequested();
+            Forget();
+            _heard = new Heard(row, sound, loudness);
+            row.Shape = shape;
+            return _heard;
         }
-        catch (OperationCanceledException) { }
-        catch (BuildException e) { row.Problem = e.Message; }
-        row.IsPlaying = false;
-        if (_stopPlaying == stop) StopPlaying();
-        try { File.Delete(sound); }
+        catch (Exception e) when (e is OperationCanceledException or BuildException or IOException or UnauthorizedAccessException)
+        {
+            if (e is not OperationCanceledException) row.Problem = e.Message;
+            Delete(sound);
+            return null;
+        }
+    }
+
+    private static (SoundShape, double?)? Read(string wav)
+    {
+        using FileStream file = File.OpenRead(wav);
+        if (Listening.Open(file) is not { } found) return null;
+        double? loudness = Listening.Loudness(file, found);
+        float[] peaks = Listening.Peaks(file, found);
+        double length = (double)found.Length / (2 * found.Channels) / found.Rate;
+        (double start, double end) = Listening.WithoutSilence(peaks, length, loudness);
+        return (new SoundShape(peaks, length, start, end), loudness);
+    }
+
+    private void Forget()
+    {
+        if (_heard is { } heard) Delete(heard.File);
+        _heard = null;
+    }
+
+    private static void Delete(string file)
+    {
+        try { File.Delete(file); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }      // Windows clears this folder itself
     }
 
-    private double? _playingLoudness;
-
-    private static double? Loudness(string wav)
+    /// <summary>
+    /// Plays a sound as the game will: only the part between its start and its end, with its fades, at the loudness the build gives it.
+    /// </summary>
+    /// <param name="from">Where to start. Null starts at its beginning, or stops it when it is the one playing.</param>
+    internal async Task Play(SoundRow row, double? from = null)
     {
+        bool stopOnly = from == null && _playing == row;
+        StopPlaying();
+        if (stopOnly) return;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
+        (_stopPlaying, _playing, row.IsPlaying) = (stop, row, true);
         try
         {
-            using FileStream file = File.OpenRead(wav);
-            return Listening.Open(file) is { } found ? Listening.Loudness(file, found) : null;
+            if (await Hear(row, "Listening", stop.Token) is { } heard)
+            {
+                Listening.Cut cut = row.Cut;
+                double start = Math.Clamp(from ?? cut.Start, cut.Start, cut.End);
+                // The build brings every sound to one loudness, then adds its own volume. Listening does the same, so that what is heard
+                // here is what the game will play, and a change of the volume is heard at once.
+                _maker.Platform.Play(heard.File, Listening.GainDb(heard.Loudness, (double)(row.Volume ?? 0)), cut, start);
+                var clock = Stopwatch.StartNew();
+                while (start + clock.Elapsed.TotalSeconds < cut.End + 0.3)
+                {
+                    row.Position = Math.Min(cut.End, start + clock.Elapsed.TotalSeconds);
+                    await Task.Delay(30, stop.Token);
+                }
+            }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        catch (OperationCanceledException) { }
+        // Stopped to play the same sound from elsewhere: that one goes on, and the row is its own now.
+        if (_playing == row && _stopPlaying != stop) return;
+        (row.IsPlaying, row.Position) = (false, double.NaN);
+        if (_stopPlaying == stop) StopPlaying();
     }
 
     /// <summary>A sound that is playing follows its volume.</summary>
     internal void VolumeChanged(SoundRow row)
     {
-        if (_playing == row && row.IsPlaying) _maker.Platform.SetGain(Listening.GainDb(_playingLoudness, (double)(row.Volume ?? 0)));
+        if (_playing == row && row.IsPlaying && _heard?.Row == row) _maker.Platform.SetGain(Listening.GainDb(_heard.Loudness, (double)(row.Volume ?? 0)));
+    }
+
+    /// <summary>
+    /// A sound got another start, end or fade. If it is playing, it plays again a moment later from where the change is heard: its
+    /// beginning, or its last seconds.
+    /// </summary>
+    internal async void Shaped(SoundRow row, bool ending)
+    {
+        Changed();
+        Sum();
+        if (_playing != row || !row.IsPlaying) return;
+        int turn = ++_replays;
+        try { await Task.Delay(ReplayDelay, _closed.Token); }
+        catch (OperationCanceledException) { return; }
+        if (turn == _replays && _playing == row) await Play(row, ending ? row.EndingStart : row.Start);
+    }
+
+    /// <summary>Opens or closes the part of a row where its start, end and fades are chosen. One is open at a time.</summary>
+    internal async Task ShowTrim(SoundRow row, bool show)
+    {
+        _reading?.Cancel();
+        _reading = null;
+        foreach (SoundRow other in Lists.SelectMany(l => l.Rows).Where(r => r.IsTrimming && r != row).ToList()) other.SetTrimming(false);
+        if (!show || row.IsTrimming == show)
+        {
+            row.SetTrimming(show);
+            return;
+        }
+        using var reading = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
+        _reading = reading;
+        (row.IsReading, row.Problem) = (row.Shape == null, null);
+        row.SetTrimming(true);
+        // Drawn from what is known already while the sound is read again for listening.
+        Heard? heard = await Hear(row, "Choosing where a sound starts and ends", reading.Token);
+        row.IsReading = false;
+        if (_reading == reading) _reading = null;
+        if (heard == null && row.Shape == null && !reading.IsCancellationRequested) row.SetTrimming(false);
     }
 
     internal void StopPlaying()
@@ -783,6 +885,7 @@ public sealed partial class StationEditor : ObservableObject, IDisposable
     {
         StopPlaying();
         _closed.Cancel();
+        Forget();
         _logoSource?.Dispose();
     }
 }

@@ -45,6 +45,23 @@ internal static class Samples
         Assert.Equal(0, p.ExitCode);
         return file;
     }
+
+    /// <summary>Writes a WAV file of ten seconds: two of silence, six of a tone, two of silence.</summary>
+    public static string Padded(string folder, string name)
+    {
+        Directory.CreateDirectory(folder);
+        string file = Path.Combine(folder, name);
+        const int rate = 48000, frames = 10 * rate;
+        using var w = new BinaryWriter(File.Create(file));
+        w.Write("RIFF"u8); w.Write(36 + frames * 4); w.Write("WAVEfmt "u8); w.Write(16); w.Write((short)1); w.Write((short)2);
+        w.Write(rate); w.Write(rate * 4); w.Write((short)4); w.Write((short)16); w.Write("data"u8); w.Write(frames * 4);
+        for (int i = 0; i < frames; i++)
+        {
+            short level = i is >= 2 * rate and < 8 * rate ? (short)(9000 * Math.Sin(2 * Math.PI * 440 * i / rate)) : (short)0;
+            w.Write(level); w.Write(level);
+        }
+        return file;
+    }
 }
 
 public sealed class MakerTests : IDisposable
@@ -325,14 +342,137 @@ public sealed class MakerTests : IDisposable
         Task second = b.PlayCommand.ExecuteAsync(null);
         await first;
         Assert.False(a.IsPlaying);
-        Assert.False(File.Exists(played));
         await second;       // ends by itself
         Assert.False(b.IsPlaying);
         Assert.Null(_platform.Playing);
+        // The last sound that was heard is kept, so that hearing it again starts at once. The one before is gone.
+        Assert.False(File.Exists(played));
+        Assert.True(double.IsNaN(b.Position));
         second = b.PlayCommand.ExecuteAsync(null);
+        for (int i = 0; i < 1000 && _platform.Playing == null; i++) await Task.Delay(10);
+        played = _platform.Playing!;
+        Assert.True(File.Exists(played));
         model.GoToCommand.Execute(Page.Stations);
         await second;
         Assert.Null(_platform.Playing);
+        Assert.False(File.Exists(played));      // nothing is left behind when the station is closed
+    }
+
+    [FfmpegFact]
+    public async Task A_sound_starts_ends_and_fades_where_it_is_put()
+    {
+        MainViewModel model = await Start();
+        StationEditor station = await Create(model, "Trim FM");
+        await model.Drop([Samples.Picture(Music, "cover.png", 600, 600, SKColors.Navy, SKColors.Gold)]);
+        await station.Add(station.Lists[0], [Samples.Padded(Music, "padded.wav"), Samples.Sound(Music, "b.mp3", "B", "B")]);
+        SoundRow row = station.Lists[0].Rows[0], other = station.Lists[0].Rows[1];
+        (row.Title, row.Artist) = ("Padded", "A");
+        JObject Json() => (JObject)Manifest(station)["tracks"]![0]!;
+        Assert.Equal((false, false, "0:10"), (row.CanTrim, row.HasTrim, row.LengthText));
+        row.Start = 3;                  // nothing to hold on to before the sound was read
+        Assert.False(row.HasTrim);
+
+        // Opening the part reads the sound: it can be drawn, and where its silence ends is known.
+        other.IsTrimming = true;
+        row.IsTrimming = true;
+        for (int i = 0; i < 1500 && !row.CanTrim; i++) await Task.Delay(10);
+        Assert.Equal((true, false, true), (row.IsTrimming, other.IsTrimming, row.CanTrim));
+        Assert.Equal(1000, row.Peaks!.Count);
+        Assert.Equal((10, 1.95, 8.25), (Math.Round(row.FileSeconds, 2), Math.Round(row.Start, 2), Math.Round(row.End, 2)));
+        Assert.Equal(("Automatic", "Automatic", "0:01.95", "0:08.25", "0:06", "Plays 0:06.30 of 0:10.00"), (row.StartHint, row.EndHint, row.StartText, row.EndText, row.LengthText, row.PlaysText));
+        Assert.False(row.HasTrim);
+
+        // Dragged, typed or nudged.
+        row.Start = 3.004;
+        Assert.Equal(("Set by you", "Automatic", "0:03.00", true), (row.StartHint, row.EndHint, row.StartText, row.HasTrim));
+        row.SetStartCommand.Execute("0:02,5");
+        row.SetEndCommand.Execute("7.25");
+        Assert.Equal((2.5, 7.25, "Set by you"), (row.Start, row.End, row.EndHint));
+        foreach (string nonsense in (string[])["", "soon", "1:75", "-3", "1:2:3"]) row.SetEndCommand.Execute(nonsense);
+        Assert.Equal(7.25, row.End);
+        row.EndLaterCommand.Execute(null);
+        row.StartEarlierCommand.Execute(null);
+        Assert.Equal((2.4, 7.35), (row.Start, row.End));
+        // The two never cross, and neither leaves the sound.
+        row.End = 1;
+        Assert.Equal(2.9, row.End);
+        row.End = 99;
+        Assert.Equal(10, row.End);
+        row.Start = -5;
+        Assert.Equal(0, row.Start);
+        (row.Start, row.End) = (2.5, 7.25);
+        Assert.True(station.Save());
+        Assert.Equal((2500, 7250), ((int)Json()["trimStartMs"]!, (int)Json()["trimEndMs"]!));
+
+        // Fades: tenths of a second, and never more than the sound is long.
+        for (int i = 0; i < 3; i++) row.FadeOutLongerCommand.Execute(null);
+        row.SetFadeInCommand.Execute("1,2");
+        Assert.Equal((1.2, 1.5, "1.2", "1.5"), (row.FadeIn, row.FadeOut, row.FadeInText, row.FadeOutText));
+        row.SetFadeInCommand.Execute("30");
+        Assert.Equal(3.2, row.FadeIn);
+        row.FadeInShorterCommand.Execute(null);
+        row.SetFadeOutCommand.Execute("0.44");
+        Assert.Equal((2.7, 0.4), (row.FadeIn, row.FadeOut));
+        row.End = 4;                    // what is left is shorter than the fades were
+        Assert.Equal((1.5, 0.0), (row.FadeIn, row.FadeOut));
+        Assert.True(station.Save());
+        Assert.Equal((1500, null), ((int)Json()["fadeInMs"]!, Json()["fadeOutMs"]));
+        row.FadeInShorterCommand.Execute(null);
+        row.FadeInShorterCommand.Execute(null);
+        row.FadeInShorterCommand.Execute(null);
+        row.FadeInShorterCommand.Execute(null);
+        Assert.Equal(0, row.FadeIn);
+        row.ResetTrimCommand.Execute(null);
+        Assert.True(station.Save());
+        Assert.Equal((false, 1.95, 8.25), (row.HasTrim, Math.Round(row.Start, 2), Math.Round(row.End, 2)));
+        Assert.DoesNotContain(Json().Properties(), p => p.Name.StartsWith("trim") || p.Name.StartsWith("fade"));
+
+        // The view: all of it, or twelve seconds around an end. This sound is shorter than that.
+        row.ViewAtEnd = true;
+        Assert.Equal((false, true, 0, 10), (row.ViewWhole, row.ViewAtEnd, row.ViewStart, Math.Round(row.ViewEnd, 2)));
+        row.ViewWhole = true;
+
+        // Listening plays what the game will: the part between the two, with its fades.
+        (row.Start, row.End, row.FadeOut) = (2.5, 7, 1);
+        StationEditor.ReplayDelay = TimeSpan.FromMilliseconds(20);
+        Task listening = row.PlayCommand.ExecuteAsync(null);
+        for (int i = 0; i < 1000 && _platform.Playing == null; i++) await Task.Delay(10);
+        Assert.Equal((new Listening.Cut(2.5, 7, 0, 1), 2.5, 1), (_platform.Cut, _platform.From, _platform.Plays));
+        for (int i = 0; i < 300 && double.IsNaN(row.Position); i++) await Task.Delay(10);
+        Assert.InRange(row.Position, 2.5, 7);
+        // A click in the sound plays from there, and the button plays its last seconds.
+        _ = row.SeekCommand.ExecuteAsync(5.5);
+        for (int i = 0; i < 300 && _platform.Plays < 2; i++) await Task.Delay(10);
+        Assert.Equal((5.5, true), (_platform.From, row.IsPlaying));
+        _ = row.PlayEndCommand.ExecuteAsync(null);
+        for (int i = 0; i < 300 && _platform.Plays < 3; i++) await Task.Delay(10);
+        Assert.Equal(3, _platform.From);
+        // A change while it plays is heard a moment later: the end from its last seconds, the start from the start.
+        row.End = 6.5;
+        for (int i = 0; i < 300 && _platform.Plays < 4; i++) await Task.Delay(10);
+        Assert.Equal((new Listening.Cut(2.5, 6.5, 0, 1), 2.5), (_platform.Cut, _platform.From));
+        row.FadeIn = 0.5;
+        for (int i = 0; i < 300 && _platform.Plays < 5; i++) await Task.Delay(10);
+        Assert.Equal((new Listening.Cut(2.5, 6.5, 0.5, 1), 2.5), (_platform.Cut, _platform.From));
+        row.PlayCommand.Execute(null);      // stop
+        await listening;
+        for (int i = 0; i < 300 && row.IsPlaying; i++) await Task.Delay(10);
+        Assert.Equal((false, null, true), (row.IsPlaying, _platform.Playing, double.IsNaN(row.Position)));
+        row.End = 6;
+        await Task.Delay(100);
+        Assert.Equal(5, _platform.Plays);   // nothing plays: nothing starts
+
+        // The built station has exactly that part.
+        await station.Flush();
+        Assert.Empty(station.Problems);
+        Assert.StartsWith("2 songs, 0:08", station.Summary);
+        await station.BuildCommand.ExecuteAsync(null);     // nothing to tell: no question
+        Assert.True(station.IsBuilt);
+        Track built = PackLoader.Load(Path.Combine(Stations, "trim-fm.radiopack")).Pack!.Tracks[0];
+        Assert.Equal(3500, built.DurationMs!.Value, 20.0);
+        Assert.False(built.IsShaped);
+        Assert.InRange(built.LoudnessLufs!.Value, -16.4, -15.6);
+        Assert.True(row.HasTrim);           // and the station keeps what was chosen, to change it again
     }
 
     [FfmpegFact]
@@ -397,9 +537,13 @@ public sealed class MakerTests : IDisposable
         Assert.Equal((SKColors.Lime, SKColors.Red, SKColors.White, SKColors.Blue), Corners(centred with { FlipX = true }));
         Assert.Equal((SKColors.Blue, SKColors.White, SKColors.Red, SKColors.Lime), Corners(centred with { FlipY = true }));
         // A quarter turn to the right: what was at the left is at the top.
-        Assert.Equal((SKColors.Blue, SKColors.Red, SKColors.White, SKColors.Lime), Corners(centred with { Turns = 1 }));
-        Assert.Equal(Corners(centred with { Turns = 3 }), Corners(centred with { Turns = -1 }));
-        Assert.Equal(Corners(centred with { FlipX = true, FlipY = true }), Corners(centred with { Turns = 2 }));
+        Assert.Equal((SKColors.Blue, SKColors.Red, SKColors.White, SKColors.Lime), Corners(centred with { Angle = 90 }));
+        Assert.Equal(Corners(centred with { Angle = 270 }), Corners(centred with { Angle = -90 }));
+        Assert.Equal(Corners(centred with { FlipX = true, FlipY = true }), Corners(centred with { Angle = 180 }));
+        // Turned by any angle, the picture keeps its size and its middle: its corners leave the square, and what is behind it shows there.
+        using (SKBitmap tilted = LogoMaker.Logo(picture, centred with { Angle = 45, Backdrop = Backdrop.Black }))
+            Assert.Equal((SKColors.Black, SKColors.Red, SKColors.Lime, SKColors.White, SKColors.Blue),
+                (tilted.GetPixel(20, 20), tilted.GetPixel(256, 100), tilted.GetPixel(412, 256), tilted.GetPixel(256, 412), tilted.GetPixel(100, 256)));
 
         // Half the size: the picture is in the middle, and what is behind it shows around it.
         using (SKBitmap small = LogoMaker.Logo(picture, centred with { ScaleX = 0.5, ScaleY = 0.5, Backdrop = Backdrop.White }))
@@ -452,10 +596,20 @@ public sealed class MakerTests : IDisposable
         Assert.Equal(SKColors.Lime, At(128, 128));
         station.FlipX = false;
         station.TurnRightCommand.Execute(null);
-        Assert.Equal((1, SKColors.Blue), (station.Turns, At(128, 128)));
+        Assert.Equal((90, SKColors.Blue), (station.Angle, At(128, 128)));
         station.TurnLeftCommand.Execute(null);
         station.TurnLeftCommand.Execute(null);
-        Assert.Equal((3, SKColors.Lime), (station.Turns, At(128, 128)));
+        Assert.Equal((-90, SKColors.Lime), (station.Angle, At(128, 128)));
+        // The slider turns by single degrees, and the buttons go on from wherever it is, round and round.
+        station.Angle = 100.4;
+        Assert.Equal(100, station.Angle);
+        station.TurnRightCommand.Execute(null);
+        Assert.Equal(-170, station.Angle);
+        station.TurnLeftCommand.Execute(null);
+        station.TurnLeftCommand.Execute(null);
+        Assert.Equal(10, station.Angle);
+        station.Angle = 500;
+        Assert.Equal(180, station.Angle);
         station.ResetPlaceCommand.Execute(null);
         station.OffsetX = 1;
         station.Backdrop = 2;

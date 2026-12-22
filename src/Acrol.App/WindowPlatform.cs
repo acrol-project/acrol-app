@@ -35,11 +35,11 @@ public sealed class WindowPlatform(Window window) : IPlatform
 
     private WavePlayer? _player;
 
-    public void Play(string? file, double gainDb = 0)
+    public void Play(string? file, double gainDb = 0, Making.Listening.Cut? cut = null, double from = 0)
     {
         if (!OperatingSystem.IsWindows()) return;
         _player?.Dispose();
-        _player = file == null ? null : WavePlayer.Start(file, gainDb);
+        _player = file == null ? null : WavePlayer.Start(file, gainDb, cut, from);
     }
 
     public void SetGain(double gainDb)

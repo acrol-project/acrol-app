@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="using:Acrol.App.Design">
+  <!-- StepBox: a value to type, with a step down at its left and a step up at its right. What is typed counts on Enter or on leaving the box. -->
+  <ControlTheme x:Key="{x:Type d:StepBox}" TargetType="d:StepBox">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Classes="stepper">
+          <Grid ColumnDefinitions="28,*,28">
+            <Button Classes="icon small" d:Ui.Icon="{DynamicResource Icon.Subtract}" d:Ui.Hint="{TemplateBinding LessHint}" Command="{TemplateBinding LessCommand}" />
+            <TextBox Name="PART_Box" Grid.Column="1" Classes="inline" TextAlignment="Center" MinWidth="0" MinHeight="{DynamicResource Size.ControlSmall}" Padding="4,0"
+                     FontSize="{DynamicResource Font.Small}" FontFeatures="tnum" VerticalContentAlignment="Center" AutomationProperties.Name="{TemplateBinding Label}" />
+            <Button Grid.Column="2" Classes="icon small" d:Ui.Icon="{DynamicResource Icon.Add}" d:Ui.Hint="{TemplateBinding MoreHint}" Command="{TemplateBinding MoreCommand}" />
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

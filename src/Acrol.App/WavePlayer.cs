@@ -18,12 +18,14 @@ public sealed class WavePlayer : IDisposable
     private readonly FileStream _file;
     private readonly Listening.Wav _wav;
     private readonly Thread _thread;
+    private readonly Listening.Cut? _cut;
+    private readonly double _from;
     private volatile bool _stop;
     private double _gain;
 
-    private WavePlayer(FileStream file, Listening.Wav wav, double gainDb)
+    private WavePlayer(FileStream file, Listening.Wav wav, double gainDb, Listening.Cut? cut, double from)
     {
-        (_file, _wav, _gain) = (file, wav, Listening.Factor(gainDb));
+        (_file, _wav, _gain, _cut, _from) = (file, wav, Listening.Factor(gainDb), cut, from);
         _thread = new Thread(Run) { IsBackground = true, Name = "ACROL listening" };
     }
 
@@ -34,7 +36,9 @@ public sealed class WavePlayer : IDisposable
     public double GainDb { set => Volatile.Write(ref _gain, Listening.Factor(value)); }
 
     /// <summary>Starts playing. Null when the file is not a WAV that can be played this way.</summary>
-    public static WavePlayer? Start(string path, double gainDb)
+    /// <param name="cut">The part that plays and its fades. Null plays all of it as it is.</param>
+    /// <param name="from">Where to start, in seconds from the start of the file.</param>
+    public static WavePlayer? Start(string path, double gainDb, Listening.Cut? cut = null, double from = 0)
     {
         FileStream? file = null;
         try
@@ -42,7 +46,7 @@ public sealed class WavePlayer : IDisposable
             // The one who asked may delete the file as soon as it stops.
             file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             if (Listening.Open(file) is not { } wav) { file.Dispose(); return null; }
-            var player = new WavePlayer(file, wav, gainDb);
+            var player = new WavePlayer(file, wav, gainDb, cut, from);
             player._thread.Start();
             return player;
         }
@@ -55,7 +59,7 @@ public sealed class WavePlayer : IDisposable
 
     private void Run()
     {
-        int size = Frames * 2 * _wav.Channels;
+        int block = 2 * _wav.Channels, size = Frames * block;
         var format = new WaveFormat
         {
             Tag = 1, Channels = (ushort)_wav.Channels, Rate = (uint)_wav.Rate, BitsPerSample = 16,
@@ -75,8 +79,9 @@ public sealed class WavePlayer : IDisposable
                     Marshal.StructureToPtr(new WaveHeader { Data = headers[i] + HeaderSize, Length = (uint)size }, headers[i], false);
                 }
                 byte[] chunk = new byte[size];
-                _file.Position = _wav.Start;
-                long left = _wav.Length;
+                long all = _wav.Length / block, frame = Math.Clamp((long)Math.Round(_from * _wav.Rate), 0, all);
+                long last = _cut is { } part ? Math.Clamp((long)Math.Round(part.End * _wav.Rate), frame, all) : all;
+                _file.Position = _wav.Start + frame * block;
                 double gain = Volatile.Read(ref _gain);
                 while (!_stop)
                 {
@@ -89,12 +94,12 @@ public sealed class WavePlayer : IDisposable
                             waveOutUnprepareHeader(device, headers[i], (uint)HeaderSize);
                             queued[i] = false;
                         }
-                        int count = (int)Math.Min(size, left);
+                        int count = (int)Math.Min(Frames, last - frame) * block;
                         if (count <= 0) continue;
                         _file.ReadExactly(chunk, 0, count);
-                        left -= count;
                         double next = Volatile.Read(ref _gain);
-                        Listening.Apply(chunk.AsSpan(0, count), gain, next);
+                        Listening.Apply(chunk.AsSpan(0, count), gain, next, _cut, (double)frame / _wav.Rate, _wav.Rate, _wav.Channels);
+                        frame += count / block;
                         gain = next;
                         Marshal.Copy(chunk, 0, headers[i] + HeaderSize, count);
                         Marshal.WriteInt32(headers[i], LengthAt, count);

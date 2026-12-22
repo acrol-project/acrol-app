@@ -1,0 +1,11 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="using:Acrol.App.Design">
+  <!-- Timeline: a sound drawn along its length. What plays is in the accent colour between two handles, what is left out is grey. -->
+  <ControlTheme x:Key="{x:Type d:Timeline}" TargetType="d:Timeline">
+    <Setter Property="Background" Value="{DynamicResource Neutral.Back}" />
+    <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+    <Setter Property="RestBrush" Value="{DynamicResource Line.Control}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Text.Primary}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+    <Setter Property="MinHeight" Value="72" />
+  </ControlTheme>
+</ResourceDictionary>

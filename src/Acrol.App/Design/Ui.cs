@@ -17,8 +17,15 @@ public static class Ui
     /// <summary>What an icon-only button does, in a word or two: shown when the mouse rests on it, and read by screen readers.</summary>
     public static readonly AttachedProperty<string?> HintProperty = AvaloniaProperty.RegisterAttached<Control, string?>("Hint", typeof(Ui));
 
+    /// <summary>When this turns true, the control is scrolled into view: for a part that opens below what was clicked.</summary>
+    public static readonly AttachedProperty<bool> RevealProperty = AvaloniaProperty.RegisterAttached<Control, bool>("Reveal", typeof(Ui));
+
     static Ui()
     {
+        RevealProperty.Changed.AddClassHandler<Control>((control, e) =>
+        {
+            if (e.NewValue is true) Avalonia.Threading.Dispatcher.UIThread.Post(control.BringIntoView, Avalonia.Threading.DispatcherPriority.Loaded);
+        });
         HintProperty.Changed.AddClassHandler<Control>((control, e) =>
         {
             ToolTip.SetTip(control, e.NewValue);
@@ -28,6 +35,8 @@ public static class Ui
 
     public static Geometry? GetIcon(Button button) => button.GetValue(IconProperty);
     public static void SetIcon(Button button, Geometry? value) => button.SetValue(IconProperty, value);
+    public static bool GetReveal(Control control) => control.GetValue(RevealProperty);
+    public static void SetReveal(Control control, bool value) => control.SetValue(RevealProperty, value);
     public static string? GetHint(Control control) => control.GetValue(HintProperty);
     public static void SetHint(Control control, string? value) => control.SetValue(HintProperty, value);
 

@@ -41,7 +41,9 @@ The **...** at the end of a row has the rest: Edit, Restore original, Show in fo
 2. The station opens with its parts at the left: **Identity**, **Songs**, **Host clips**, **Jingles**, **Adverts**, **Options**. A tick means a part is fine, a warning that it needs a look.
 3. The bar at the bottom names the next thing to do, such as "Add a song". Click it to go there.
 4. In **Songs**, press **Add songs** or drop them on the window. Titles and artists come from the files; click one to change it. ACROL brings every sound to the same loudness. To make one stand out or stay back, use its volume: minus and plus, or click the number for a slider. Press play and change it: what you hear is how loud it will be in the game.
-5. In **Identity**, choose a picture for the **Logo**, and place it in its square: size, position, mirrored, turned. The **Radio wheel icon** is the logo, or a picture of its own. Tick **White on black** for an icon like those of the game's own stations. A field marked **Required** must be filled in, and the **?** next to a field says what it is for.
+
+   The scissors on a row open **where the sound starts and ends**. ACROL already cuts the silence at both ends for you; here you can put the two ends where you want them. Drag the two handles, or type a time; **Show: Start** or **End** looks closer at one end. **Fade in** and **Fade out** take a length in seconds, such as 2.5. Click in the sound to listen from there, and **Listen to the end** plays its last seconds. **Reset** goes back to the automatic cut.
+5. In **Identity**, choose a picture for the **Logo**, and place it in its square: size, position, mirrored, turned by a quarter or by any angle. The **Radio wheel icon** is the logo, or a picture of its own. Tick **White on black** for an icon like those of the game's own stations. A field marked **Required** must be filled in, and the **?** next to a field says what it is for.
 6. When nothing is left, the bar reads **Ready to build**. Press **Build station**. The station is now in your list.
 7. Press **Update game**.
 
@@ -49,7 +51,7 @@ Your own files are copied, never changed. Songs can be MP3, FLAC, WAV, Ogg, Opus
 
 The folder is an ordinary [station folder](https://github.com/acrol-project/acrol-core/blob/main/docs/make-a-station.md), so you can also edit its `station.json` by hand. The app keeps the fields it does not show. Removing a song from the station leaves its file in the folder.
 
-Adding sounds, changing a volume and listening need [ffmpeg](https://ffmpeg.org/) 5.1 or newer, which is not included. Everything else works without it, also taking things out of a station you added.
+Adding sounds, changing a volume, a start, an end or a fade, and listening need [ffmpeg](https://ffmpeg.org/) 5.1 or newer, which is not included. Everything else works without it, also taking things out of a station you added.
 
 Only share stations made from sound you have the right to share.
 
@@ -69,8 +71,8 @@ You can change any station in your list, also one that someone else made.
 
 Good to know:
 
-- **Nothing loses quality.** Sounds you do not touch are kept exactly as they are. Only songs you add are converted. Changing the volume of a song converts that one song again.
-- **You need ffmpeg only to add sounds, to change a volume, or to listen.** Taking things out, renaming and a new picture work without it.
+- **Nothing loses quality.** Sounds you do not touch are kept exactly as they are. Only songs you add are converted. Changing the volume of a song, or where it starts, ends and fades, converts that one song again.
+- **You need ffmpeg only to add sounds, to change a volume, a start, an end or a fade, or to listen.** Taking things out, renaming and a new picture work without it.
 - **Your station stays as it is until step 3.** Until then you work on a copy, in `Documents\ACROL\projects`. You can stop and go on later: open the station again.
 - **ACROL keeps the original**, in a folder named `originals` inside your stations folder. **Restore original**, in the **...** of its row, puts it back. Your version and the copy then go to the Recycle Bin.
 - **A newer version from the author.** When you add a newer file of a station you changed, ACROL asks first, because the new file replaces your version. Your changes are not carried over: make them again.

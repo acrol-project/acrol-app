@@ -165,6 +165,22 @@
         </Border>
 
         <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="heading" Text="A sound along its length" />
+            <!-- Timeline: two handles for where it starts and ends, slopes for its fades, a line where it plays. -->
+            <d:Timeline Peaks="{x:Static d:Timeline.Sample}" Length="200" Start="12" End="176" FadeIn="10" FadeOut="24" Position="70" ViewStart="0" ViewEnd="200" />
+            <WrapPanel ItemSpacing="12" LineSpacing="8">
+              <d:Field Label="Start" Hint="Set by you" Help="A number with a step at each side. What is typed counts on Enter.">
+                <d:StepBox Width="124" Label="Start" Text="0:12.00" LessHint="0.1 s earlier" MoreHint="0.1 s later" />
+              </d:Field>
+              <d:Field Label="Fade out" Hint="Seconds">
+                <d:StepBox Width="96" Label="Fade out, in seconds" Text="2.5" LessHint="0.5 s shorter" MoreHint="0.5 s longer" />
+              </d:Field>
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
           <StackPanel>
             <TextBlock Classes="heading" Text="Rows" Margin="0,0,0,8" />
             <Button Classes="row">
